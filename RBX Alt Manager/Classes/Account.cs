@@ -112,8 +112,9 @@ namespace RBX_Alt_Manager
         public bool GetAuthTicket(out string Ticket)
         {
             Ticket = string.Empty;
+            LastAuthTicketError = null;
 
-            if (!GetCSRFToken(out string Token)) return false;
+            if (!GetCSRFToken(out string Token)) { LastAuthTicketError = $"session check failed: {Truncate(Token)}"; return false; }
 
             RestRequest request = MakeRequest("/v1/authentication-ticket/", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
 
@@ -128,8 +129,19 @@ namespace RBX_Alt_Manager
                 return true;
             }
 
+            LastAuthTicketError = response.ResponseStatus != ResponseStatus.Completed || response.StatusCode == 0
+                ? $"the request did not complete ({response.ErrorMessage ?? response.ResponseStatus.ToString()})"
+                : $"Roblox answered [{(int)response.StatusCode} {response.StatusCode}] {Truncate(response.Content)}";
+
+            Program.Logger.Warn($"No authentication ticket for {Username}: {LastAuthTicketError}");
+
             return false;
         }
+
+        /// <summary>Why the last GetAuthTicket failed (status and body, or the connection error); never contains the cookie.</summary>
+        [JsonIgnore] public string LastAuthTicketError;
+
+        private static string Truncate(string Text) => Text == null ? "" : Text.Length > 300 ? Text.Substring(0, 300) + "..." : Text;
 
         public bool GetCSRFToken(out string Result)
         {
@@ -683,7 +695,7 @@ namespace RBX_Alt_Manager
                 }
             }
             else
-                return "ERROR: Invalid Authentication Ticket, re-add the account or try again\n(Failed to get Authentication Ticket, Roblox has probably signed you out)";
+                return $"ERROR: Invalid Authentication Ticket, re-add the account or try again\n(Failed to get Authentication Ticket, Roblox has probably signed you out)\n\nDetails: {LastAuthTicketError}";
         }
 
         public async void AdjustWindowPosition()

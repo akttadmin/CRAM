@@ -151,7 +151,7 @@ namespace RBX_Alt_Manager.Classes
             try { Remote = await OpenTunnelAsync(Upstream, Host, TargetPort, HandshakeTimeoutMs).ConfigureAwait(false); }
             catch (IOException Ex)
             {
-                Program.Logger?.Warn($"Proxy {Upstream} could not open a tunnel: {Ex.Message}");
+                Program.Logger?.Warn($"Proxy {Upstream} could not open a tunnel to {Host}:{TargetPort}: {Ex.Message}");
                 await Reply(Local, "502 Bad Gateway").ConfigureAwait(false);
                 return;
             }
