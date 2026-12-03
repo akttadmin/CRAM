@@ -96,6 +96,9 @@ namespace RBX_Alt_Manager.Tests
 
         private static string SourceRoot()
         {
+            string Repo = Environment.GetEnvironmentVariable("CRAM_REPO"); // set when the tests run from a build outside the repo
+            if (!string.IsNullOrEmpty(Repo) && File.Exists(Path.Combine(Repo, "RBX Alt Manager.sln"))) return Path.Combine(Repo, "RBX Alt Manager");
+
             for (var Dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory); Dir != null; Dir = Dir.Parent)
                 if (File.Exists(Path.Combine(Dir.FullName, "RBX Alt Manager.sln")))
                     return Path.Combine(Dir.FullName, "RBX Alt Manager");
@@ -152,6 +155,23 @@ namespace RBX_Alt_Manager.Tests
                 .ToList();
 
             Assert.AreEqual(0, Violations.Count, "a RestClient built outside the shared clients escapes the proxy rules (declare it next to the others and route calls through Http/ProxiedClients):\n" + string.Join("\n", Violations));
+        }
+
+        /// <summary>
+        /// This build must never replace itself with an upstream release (that would silently drop the proxy work),
+        /// and the upstream donation and Discord links are gone.
+        /// </summary>
+        [TestMethod]
+        public void NoUpstreamUpdaterDonationOrDiscord()
+        {
+            string Root = SourceRoot();
+            string[] Banned = { "/releases/latest", "/releases/tags/", "Auto Update.exe", "donate.html", "discord.gg/" };
+
+            var Violations = SourceFiles(Root)
+                .SelectMany(F => Banned.Where(File.ReadAllText(F).Contains).Select(B => $"{Relative(Root, F)}: {B}"))
+                .ToList();
+
+            Assert.AreEqual(0, Violations.Count, string.Join("\n", Violations));
         }
 
         [TestMethod]

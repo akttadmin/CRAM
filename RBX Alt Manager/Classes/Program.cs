@@ -78,13 +78,8 @@ namespace RBX_Alt_Manager
             }
             catch { }
 
-#if DEBUG
-            bool IsAutoUpdater = true;
-#else
-            bool IsAutoUpdater = Application.ExecutablePath.EndsWith("Auto Update.exe");
-#endif
-
-            if (!IsAutoUpdater && !File.Exists($"{Application.ExecutablePath}.config"))
+#if !DEBUG
+            if (!File.Exists($"{Application.ExecutablePath}.config"))
             {
                 var Parent = Directory.GetParent(Application.ExecutablePath);
                 var Files = Parent.GetFiles();
@@ -95,38 +90,7 @@ namespace RBX_Alt_Manager
                         Environment.Exit(4);
                 }
             }
-
-            if (Arguments.Length == 1 && Arguments[0] == "-update")
-            {
-                if (!IsAutoUpdater)
-                {
-                    string AFN = Path.Combine(Directory.GetCurrentDirectory(), "Auto Update.exe");
-
-                    File.WriteAllBytes(AFN, File.ReadAllBytes(Application.ExecutablePath));
-                    Process.Start(AFN, "-update");
-                    Environment.Exit(2);
-                }
-
-                static void StartUpdater() {
-                    Application.EnableVisualStyles();
-                    Application.SetCompatibleTextRenderingDefault(false);
-                    Application.Run(new Auto_Update.AutoUpdater());
-                }
-
-                if (!Elevated)
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo(Application.ExecutablePath) { Arguments = "-update", Verb = "runas" });
-                        Environment.Exit(0);
-                    }
-                    catch{ StartUpdater(); }
-                }
-                else
-                    StartUpdater();
-
-                return;
-            }
+#endif
 
             Application.ApplicationExit += (s, e) => Closed = true;
 
