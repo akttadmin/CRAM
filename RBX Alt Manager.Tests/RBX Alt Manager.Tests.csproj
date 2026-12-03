@@ -84,6 +84,7 @@
     <Compile Include="ProcessRoutesTests.cs" />
     <Compile Include="GameRedirectorLiveTests.cs" />
     <Compile Include="WinDivertAddressTests.cs" />
+    <Compile Include="AuthTicketErrorTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

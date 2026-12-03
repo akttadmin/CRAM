@@ -129,9 +129,7 @@ namespace RBX_Alt_Manager
                 return true;
             }
 
-            LastAuthTicketError = response.ResponseStatus != ResponseStatus.Completed || response.StatusCode == 0
-                ? $"the request did not complete ({response.ErrorMessage ?? response.ResponseStatus.ToString()})"
-                : $"Roblox answered [{(int)response.StatusCode} {response.StatusCode}] {Truncate(response.Content)}";
+            LastAuthTicketError = DescribeFailure(response);
 
             Program.Logger.Warn($"No authentication ticket for {Username}: {LastAuthTicketError}");
 
@@ -140,6 +138,22 @@ namespace RBX_Alt_Manager
 
         /// <summary>Why the last GetAuthTicket failed (status and body, or the connection error); never contains the cookie.</summary>
         [JsonIgnore] public string LastAuthTicketError;
+
+        /// <summary>
+        /// Roblox's status and body when it answered (RestSharp 110 marks every non-2xx answer as ResponseStatus.Error),
+        /// or the connection error when nothing came back.
+        /// </summary>
+        internal static string DescribeFailure(RestResponse Response) => Response.StatusCode == 0
+            ? $"the request did not complete ({Response.ResponseStatus}: {Describe(Response.ErrorException) ?? Response.ErrorMessage ?? "no details"})"
+            : $"Roblox answered [{(int)Response.StatusCode} {Response.StatusCode}] {Truncate(Response.Content)}";
+
+        /// <summary>Exception chain as "Type: message -> Type: message", for diagnosing failed requests.</summary>
+        private static string Describe(Exception Ex)
+        {
+            var Parts = new List<string>();
+            for (; Ex != null && Parts.Count < 4; Ex = Ex.InnerException) Parts.Add($"{Ex.GetType().Name}: {Ex.Message}");
+            return Parts.Count == 0 ? null : Truncate(string.Join(" -> ", Parts));
+        }
 
         private static string Truncate(string Text) => Text == null ? "" : Text.Length > 300 ? Text.Substring(0, 300) + "..." : Text;
 
