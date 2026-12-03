@@ -332,3 +332,36 @@ __pycache__/
 *.xsd.cs
 
 # OpenCover UI anal
+
+# ---- Sensitive runtime data (account cookies, settings, proxies) ----
+# Written next to the exe at runtime; never commit these.
+AccountData.json
+AccountData*.json
+AccountControlData.json
+BrowserConfig.json
+ClientAppSettings.json
+CustomClientAppSettings.json
+FavoriteGames.json
+RecentGames.json
+RAMSettings.ini
+RAMTheme.ini
+proxies.txt
+no773fix.txt
+*.bak
+
+# Browser/CEF profile data (cookies, cache)
+[Cc]ache/
+GPUCache/
+*.log
+
+# Secrets / local env
+.env
+.env.*
+*.pfx
+*.snk
+*.key
+secrets.json
+
+# Local tooling
+.claude/settings.local.json
+.refasm/
