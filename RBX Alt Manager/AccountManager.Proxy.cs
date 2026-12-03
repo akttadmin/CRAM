@@ -37,19 +37,8 @@ namespace RBX_Alt_Manager
 
             var ProxyMenu = new ToolStripMenuItem("Proxy");
 
-            ProxyMenu.DropDownItems.Add("Set Proxy...", null, SetProxy_Click);
-            ProxyMenu.DropDownItems.Add("Test Proxy", null, TestProxy_Click);
-            ProxyMenu.DropDownItems.Add("Clear Proxy", null, ClearProxy_Click);
-            ProxyMenu.DropDownItems.Add(new ToolStripSeparator());
-            ProxyMenu.DropDownItems.Add("Default Proxy (all other traffic)...", null, DefaultProxy_Click);
-            ProxyMenu.DropDownItems.Add(new ToolStripSeparator());
-
-            var GameClientItem = new ToolStripMenuItem("Route Roblox game client through proxy") { CheckOnClick = true, Checked = GameProxy.Enabled() };
-            GameClientItem.CheckedChanged += (s, e) => { General.Set(GameClientSetting, GameClientItem.Checked ? "true" : "false"); IniSettings.Save("RAMSettings.ini"); };
-            ProxyMenu.DropDownItems.Add(GameClientItem);
-            ProxyMenu.DropDownItems.Add("Install WinDivert driver...", null, InstallWinDivert_Click);
-
-            if (!Program.Elevated) ProxyMenu.DropDownItems.Add("Restart as administrator", null, RestartElevated_Click);
+            FillProxyMenu(ProxyMenu, MenuBar: false);
+            FillProxyMenu(ProxyBarMenu, MenuBar: true);
 
             int Index = AccountsStrip.Items.IndexOf(viewFieldsToolStripMenuItem);
 
@@ -162,10 +151,11 @@ namespace RBX_Alt_Manager
 
             SaveDefaultProxy();
             ProxiedClients.Prune();
+            RefreshView(); // the Proxy column shows the default
         }
 
-        private List<Account> ProxyTargets() => SelectedAccounts != null && SelectedAccounts.Count > 0
-            ? SelectedAccounts.ToList()
+        private List<Account> ProxyTargets() => AccountsView.SelectedObjects.Count > 0
+            ? AccountsView.SelectedObjects.Cast<Account>().ToList()
             : (SelectedAccount != null ? new List<Account> { SelectedAccount } : new List<Account>());
 
         /// <summary>
@@ -200,6 +190,7 @@ namespace RBX_Alt_Manager
             SaveAccounts();
             Program.Logger.Info($"Assigned {Entries.Count} proxy(s) to {Targets.Count} account(s): {string.Join(", ", Assigned.Distinct())}");
             ProxiedClients.Prune();
+            RefreshView();
         }
 
         private void ClearProxy_Click(object sender, EventArgs e)
@@ -220,6 +211,7 @@ namespace RBX_Alt_Manager
 
             SaveAccounts();
             ProxiedClients.Prune();
+            RefreshView();
         }
 
         private async void TestProxy_Click(object sender, EventArgs e)

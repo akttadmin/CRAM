@@ -1,6 +1,5 @@
 [![Download](https://img.shields.io/github/v/release/ic3w0lf22/Roblox-Account-Manager)](https://github.com/ic3w0lf22/Roblox-Account-Manager/releases/latest)
 [![Latest Downloads](https://img.shields.io/github/downloads/ic3w0lf22/Roblox-Account-Manager/latest/total)](https://github.com/ic3w0lf22/Roblox-Account-Manager/releases)
-[![Discord](https://img.shields.io/discord/871845273800957982?label=Discord)](https://discord.gg/MsEH7smXY8)
 ![License](https://img.shields.io/github/license/ic3w0lf22/Roblox-Account-Manager)
 
 <!-- BEGIN LATEST DOWNLOAD BUTTON -->
@@ -18,7 +17,7 @@ You are welcome to edit the code and create pull requests if it'll benefit this 
 
 Multiple Roblox Instances is built into the account manager but [must be manually enabled](https://github.com/ic3w0lf22/Roblox-Account-Manager/blob/master/README.md#q-how-do-i-enable-multi-roblox).
 
-Report bugs to the issues section or direct message me via discord @ ic3#0001 or join the discord: https://discord.gg/MsEH7smXY8
+Report bugs in this repository's issues section.
 
 # WARNING
 If someone asks you to generate an "rbx-player link", **DO NOT** do it, they can use these to join any game using your account, or even launch roblox studio with one of your games. They can do many things in game such as spend your robux or even do things that can get your account terminated. **USE THESE FEATURES AT YOUR OWN RISK**
@@ -29,10 +28,23 @@ Beware of the risks that you are taking if you accidentally send something to so
 
 If you ever want a friend to join a game using your account, make sure you have the PlaceId and JobId correctly entered, then right click an account, and click "Copy rbx-player link", DO NOT do this if someone asks you for it.
 
+# Using the main window
+The window can be resized and maximized; its size, the side panel's width, the visible columns and the row height are remembered.
+
+- **Menu bar**: every action is in **Accounts**, **Launch**, **Proxy**, **View**, **Tools** or **Help**, with its keyboard shortcut next to it (Help > Keyboard Shortcuts lists them all). Right-clicking an account still opens the usual menu.
+- **Command palette** (**Ctrl+K**): type part of any command, its initials (`js` for Join Server) or an account's name, then Enter. It searches the same commands as the menu bar, plus "Go to" for each account.
+- **Search** (**Ctrl+F**) above the list: every word must match a username, alias, description or group. `group:farm` matches the group only, `proxy:none` / `proxy:any` find accounts without / with their own proxy, `proxy:1.2.3` matches a proxy address. Esc clears it. The dropdown beside it shows one group.
+- **Side panel** (F9 to hide or show): **Launch** (Place ID, Job ID, Join Server, Servers & Games, Follow a user) and the selected **Account** (alias, description, browser, utilities, Account Control).
+- **Account list**: Enter joins the server, Delete removes, double-click or F2 edits the alias. The **Proxy** column shows where an account's traffic goes (its own proxy, the default proxy or the proxy pool), never a proxy's login.
+- **View** menu: choose columns, show or hide groups, hide usernames, compact rows, edit the theme, reset the layout.
+- **Status bar**: account counts (total, shown, selected), where accounts without a proxy connect, and whether the game client is routed (click it for the Proxy menu).
+
 # Proxies
-Right click an account and open **Proxy**:
+Use the **Proxy** menu (or right click an account and open **Proxy**):
 - **Set Proxy...**: one proxy per line. With several accounts selected they are assigned in order, cycling (P1, P2, P3, P1, ...). A bad line rejects the whole paste and names the line.
 - **Test Proxy**: the time to open a tunnel through the proxy, or the exact reason it failed (unreachable, login rejected, refused), the exit IP, and whether the proxy supports UDP (needed for the game client).
+- **Assign Proxies to Groups...** (Ctrl+Shift+P): tick groups, paste proxies (or load `proxies.txt`), and choose a different proxy for each account (cycling) or one proxy shared by each group. Accounts that already have a proxy are skipped unless you untick that option. The dialog shows how many accounts will change before anything is saved.
+- **Show Accounts Without a Proxy**, **Use proxies.txt for Accounts Without One** and **Edit proxies.txt** (menu bar only).
 - **Default Proxy**: used for all traffic not covered by an account's own proxy. Stored encrypted (DPAPI).
 - **Route Roblox game client through proxy** (on by default), **Install WinDivert driver...**, **Restart as administrator**: see below.
 
@@ -117,7 +129,7 @@ Be careful executing random scripts when having dangerous settings enabled.
 
 ## **Q:** My anti virus detects this program as a virus. Should I not use it?
 
-**A:** No. This program is in no way malicious, it's source code is fully available & trusted by a lot of people in the community. Some anti-virus programs may detect Account Manager as malicious because of the auto update function (a similar thing happens with Roblox Studio Mod Manager as well)
+**A:** No. This program is in no way malicious, it's source code is fully available & trusted by a lot of people in the community. Some anti-virus programs may detect Account Manager as malicious because it launches and manages other programs (a similar thing happens with Roblox Studio Mod Manager as well)
 
 
 ## **Q:** Can you use this on Mac?
@@ -160,11 +172,11 @@ Make sure you click "Open Details" before screenshotting. Please make sure your 
 | Password Encryption | Use a password to encrypt your data | This is recommended as it allows you store your data safely in google drive/similar and won't get corrupted due to you switching computers |
 | [Multi Roblox](https://github.com/ic3w0lf22/Roblox-Account-Manager/blob/master/README.md#q-how-do-i-enable-multi-roblox) | [DISABLED BY DEFAULT, READ FAQ] RAM comes with a built-in multi Roblox allowing multiple Roblox clients to be open at once | **If this doesn't work for you, make sure no Roblox processes are running in the background by checking in task manager, then restart RAM** |
 | Load Region | See where a server is located and get an accurate ping reading | Right click a server in the `Server List`, then click `Load Region` **(Requires a valid account to be selected in the main window)** |
-| Server List | See a game's servers, including the servers' data such as player count and server ping | Click `Server List` on the right side of the main window |
+| Server List | See a game's servers, including the servers' data such as player count and server ping | Click `Servers & Games` in the side panel (or Launch > Servers & Games, Ctrl+G) |
 | [Join Small Servers](https://youtu.be/Red66cV6vVI) | Easily join small servers in games that use lobby starter places to teleport you to another game | Insert the actual game's PlaceId into the text box next to `Refresh` in the `Server List`, click `Refresh`, then right click a server and click `Join Game`, you will hear a beep if successful, once you hear that beep, you can join the main game |
-| Account Utilities | Easily change your account password, email, follow privacy, etc | Click `Account Utilities` in the main window **(Requires a valid account to be selected in the main window)** |
+| Account Utilities | Easily change your account password, email, follow privacy, etc | Click `Account Utilities` in the side panel or Tools menu **(Requires a valid account to be selected in the main window)** |
 | Account Sorting | Sort your accounts easily | Simply drag and drop an account on the list |
-| Account Grouping | Sort your accounts by groups, you can also drag and drop accounts into other groups | Right click an account, hover over `Groups`, then click `Move account to` |
+| Account Grouping | Sort your accounts by groups, you can also drag and drop accounts into other groups | Accounts > Group > Move Selected to Group (Ctrl+M), or right click an account, hover over `Groups`, then click `Move account to` |
 | Group Sorting | Sort groups from top to bottom by assigning numbers to them | When creating a group, you can put a number from 0-999 (ex. `1Main`, `007 Bank`, `67 Dead`, ...), sorted from smallest to largest, the numbers will be hidden afterwards |
 | Games List | Browse through thousands of games you normally wouldn't see on the front page | Click `Server List`, then `Games` |
 | Favorite Games | Add your favorite games to a list you can easily navigate to | Click `Server List`, then `Favorites` |
@@ -176,14 +188,14 @@ Make sure you click "Open Details" before screenshotting. Please make sure your 
 | Player Finder | Find a player even if their follows are off as long as you know what game they are in | In the `Server List` window, put a player's username into the `Username` text box, then click search. **This may take a while to load and may be patched in the near future** |
 | Universe Viewer | View a game's universe | Open `Utilities`, then click `Universe` |
 | Outfit Viewer | View other player's outfits and even wear their outfits | Open `Utilities`, then click `Outfits` |
-| Sort Account by Usage Date | View the last time you used an account | Make sure to enable headers in the Theme Editor, right click the header and enable `Last Used`, then right click an account, hover `Groups`, and press `Toggle`. You can now click on `Last Used` in the header to sort the accounts. |
+| Sort Account by Usage Date | View the last time you used an account | View > Columns > Last Used, then View > Show Groups off. You can now click on `Last Used` in the header to sort the accounts. |
 | Close Roblox Beta | Detects if the Roblox Beta Home Menu is open and terminates the process if so | Open `Utilities`, then click `Watcher` to modify settings |
 | Prevent Duplicate Instances | Automatically shuts down old instances when you launch an account | Account Manager automatically assigns a number called `BrowserTrackerID` to each account allowing it to know if there is an active instance of that specific account running, then proceeds to close it preventing instances of the same account opening more than once |
 | Save Passwords | Upon logging into an account, RAM will automatically save that accounts password which can then be copied by right clicking the account, then selecting `Copy Password` | This can be disabled by clicking the settings button (gear cog in top-right corner), the unchecking `Save Passwords` |
-| Themes | Customize RAM to your liking (P.S. I know it's very ugly, not much I can do about it with WinForms) | Click `Edit Theme` in the main window |
+| Themes | Customize RAM to your liking (P.S. I know it's very ugly, not much I can do about it with WinForms) | View > Edit Theme |
 | Developer Mode | Enable hidden features not available to normal users for safety reasons | Click the settings button (gear cog in top-right corner), click `Developer`, then check the `Enable Developer Mode` box |
 | Local Web API | Easily use many RAM features by making a simple http request | [Documentation](https://ic3w0lf22.gitbook.io/roblox-account-manager/) |
-| Account Control | Control your in-game accounts using the `Account Control` window in RAM | Click `Account Control` in the main window - [Documentation](https://github.com/ic3w0lf22/Roblox-Account-Manager/blob/master/RBX%20Alt%20Manager/Nexus/NexusDocs.md) |
+| Account Control | Control your in-game accounts using the `Account Control` window in RAM | Click `Account Control` in the side panel - [Documentation](https://github.com/ic3w0lf22/Roblox-Account-Manager/blob/master/RBX%20Alt%20Manager/Nexus/NexusDocs.md) |
 | Import Cookies | Import accounts using their .ROBLOSECURITY cookies | You can drag and drop one or multiple cookies directly into the program, or you can enable developer mode and use the `Import` window |
 | FPS Unlocker | Unlocks the Roblox client's FPS using Roblox's ClientAppSettings.json | Settings can be found by clicking the settings cog, then miscellaneous |
 | Bulk User Importing | Easily import your accounts by their username & password combos, or by cookies | Click the arrow on the right side of the `Add Account` button, then select user:pass/cookies |

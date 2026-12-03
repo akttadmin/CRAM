@@ -165,6 +165,7 @@ namespace RBX_Alt_Manager
             if (!AccountControl.Exists("NexusPort")) AccountControl.Set("NexusPort", "5242");
 
             InitializeComponent();
+            BuildShell();
             this.Rescale();
 
             AccountsList = new List<Account>();
@@ -758,6 +759,8 @@ namespace RBX_Alt_Manager
 
             var PresenceTimer = new System.Timers.Timer(60000 * 2) { Enabled = true };
             PresenceTimer.Elapsed += (s, e) => AccountsView.InvokeIfRequired(async () => await UpdatePresence());
+
+            ShellLoad();
         }
 
         public void ApplyTheme()
@@ -777,6 +780,7 @@ namespace RBX_Alt_Manager
             AccountsView.CellEditActivation = ObjectListView.CellEditActivateMode.DoubleClick;
 
             Controls.ApplyTheme();
+            ApplyShellTheme();
 
             afform.ApplyTheme();
             ServerListForm.ApplyTheme();
@@ -1357,13 +1361,12 @@ namespace RBX_Alt_Manager
 
         private void AccountsView_SelectedIndexChanged(object sender, EventArgs e)
         {
+            SelectedAccounts = AccountsView.SelectedObjects.Cast<Account>().ToList(); // always current, so actions never use an earlier selection
+
             if (AccountsView.SelectedItems.Count != 1)
             {
                 SelectedAccount = null;
                 SelectedAccountItem = null;
-
-                if (AccountsView.SelectedObjects.Count > 1)
-                    SelectedAccounts = AccountsView.SelectedObjects.Cast<Account>().ToList();
 
                 return;
             }

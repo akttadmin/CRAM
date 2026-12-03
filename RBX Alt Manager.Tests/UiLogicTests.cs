@@ -246,5 +246,94 @@ namespace RBX_Alt_Manager.Tests
 
             Assert.AreEqual(Bounds, new WindowPlacement(Bounds, false).FitTo(new[] { Screen1 }, new Size(784, 301)));
         }
+
+        // ---------------- saved columns ----------------
+
+        [TestMethod]
+        public void Columns_RoundTrip()
+        {
+            var Saved = new List<(bool Visible, int Width)> { (true, 130), (false, 120), (true, 0) };
+
+            string Text = ColumnLayout.ToText(Saved);
+
+            Assert.IsTrue(ColumnLayout.TryParse(Text, 3, out List<(bool Visible, int Width)> Back));
+            CollectionAssert.AreEqual(Saved, Back);
+        }
+
+        [DataTestMethod]
+        [DataRow("1:130;0:120")]          // a column was added since it was saved
+        [DataRow("1:130;0:120;1:5;1:5")]  // or removed
+        [DataRow("1:130;x:120;1:0")]
+        [DataRow("1:130;0:-4;1:0")]
+        [DataRow("1:130;0:99999;1:0")]
+        [DataRow("")]
+        [DataRow(null)]
+        public void Columns_RejectAnythingElse(string Text)
+        {
+            Assert.IsFalse(ColumnLayout.TryParse(Text, 3, out _));
+        }
+
+        // ---------------- group dropdown ----------------
+
+        [TestMethod]
+        public void GroupChoice_NullOrEmptyMeansAllGroups_OtherwiseExactGroup()
+        {
+            Assert.IsTrue(AccountFilter.Matches(Acc("a", "Mains"), "", null));
+            Assert.IsTrue(AccountFilter.Matches(Acc("a", "Mains"), "", "mains"));
+            Assert.IsFalse(AccountFilter.Matches(Acc("a", "Mains 2"), "", "Mains"), "exact group, not a part of one");
+            Assert.IsFalse(AccountFilter.Matches(Acc("a", "Mains"), "zzz", "Mains"), "the search still applies");
+        }
+
+        // ---------------- menu bar -> palette ----------------
+
+        private static System.Windows.Forms.MenuStrip SampleMenu(out List<string> Ran)
+        {
+            var Log = new List<string>();
+            Ran = Log;
+
+            var Menu = new System.Windows.Forms.MenuStrip();
+            var Accounts = new System.Windows.Forms.ToolStripMenuItem("&Accounts");
+            var Copy = new System.Windows.Forms.ToolStripMenuItem("&Copy");
+
+            Accounts.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("&Add Account...", null, (s, e) => Log.Add("add")) { ShortcutKeys = System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.N });
+            Accounts.DropDownItems.Add(new System.Windows.Forms.ToolStripSeparator());
+            Accounts.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("Remove", null, (s, e) => Log.Add("remove")) { ShortcutKeyDisplayString = "Del", Tag = "delete" });
+            Accounts.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("Hidden", null, (s, e) => Log.Add("hidden")) { Enabled = false });
+            Copy.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem("Username", null, (s, e) => Log.Add("copy user")));
+            Accounts.DropDownItems.Add(Copy);
+            Menu.Items.Add(Accounts);
+
+            return Menu;
+        }
+
+        [TestMethod]
+        public void MenuCommands_EveryClickableItem_WithItsPathAsCategory()
+        {
+            var Commands = MenuCommands.From(SampleMenu(out _).Items);
+
+            CollectionAssert.AreEqual(new[] { "Add Account", "Remove", "Hidden", "Copy: Username" }, Commands.Select(C => C.Name).ToArray(), "no &, no ..., submenus prefixed, separators skipped");
+            Assert.IsTrue(Commands.All(C => C.Category == "Accounts"));
+        }
+
+        [TestMethod]
+        public void MenuCommands_CarryShortcutsKeywordsAndEnabledState()
+        {
+            var Commands = MenuCommands.From(SampleMenu(out _).Items);
+
+            Assert.AreEqual("Ctrl+N", Commands[0].Shortcut);
+            Assert.AreEqual("Del", Commands[1].Shortcut);
+            Assert.AreEqual("delete", Commands[1].Keywords, "a string Tag is the item's search keywords");
+            Assert.IsFalse(Commands[2].IsEnabled());
+        }
+
+        [TestMethod]
+        public void MenuCommands_RunClicksTheMenuItem()
+        {
+            var Commands = MenuCommands.From(SampleMenu(out List<string> Ran).Items);
+
+            Commands.Single(C => C.Name == "Copy: Username").Run();
+
+            CollectionAssert.AreEqual(new[] { "copy user" }, Ran);
+        }
     }
 }

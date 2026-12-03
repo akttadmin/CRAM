@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Windows.Forms;
 
 namespace RBX_Alt_Manager.Classes
 {
@@ -22,6 +23,10 @@ namespace RBX_Alt_Manager.Classes
 
             return true;
         }
+
+        /// <summary>The search plus the group dropdown: null or empty Group means every group, otherwise exactly that group (any case).</summary>
+        public static bool Matches(Account A, string Query, string Group) =>
+            (string.IsNullOrEmpty(Group) || string.Equals(A.Group, Group, StringComparison.OrdinalIgnoreCase)) && Matches(A, Query);
 
         private static bool WordMatches(Account A, string Word)
         {
@@ -161,6 +166,84 @@ namespace RBX_Alt_Manager.Classes
             }
 
             return Total;
+        }
+    }
+
+    /// <summary>
+    /// The command palette's commands, read from the menu bar so the two never disagree: every clickable item, named
+    /// "Submenu: Item" below the top level, with the top-level menu as its category and a string Tag as extra keywords.
+    /// </summary>
+    internal static class MenuCommands
+    {
+        public static List<PaletteCommand> From(ToolStripItemCollection TopLevel)
+        {
+            var Result = new List<PaletteCommand>();
+
+            foreach (ToolStripMenuItem Top in TopLevel.OfType<ToolStripMenuItem>())
+                Add(Result, Top.DropDownItems, Clean(Top.Text), "");
+
+            return Result;
+        }
+
+        private static void Add(List<PaletteCommand> Result, ToolStripItemCollection Items, string Category, string Prefix)
+        {
+            foreach (ToolStripMenuItem Item in Items.OfType<ToolStripMenuItem>())
+            {
+                string Name = Prefix + Clean(Item.Text);
+
+                if (Item.HasDropDownItems) { Add(Result, Item.DropDownItems, Category, Name + ": "); continue; }
+
+                ToolStripMenuItem Target = Item;
+
+                Result.Add(new PaletteCommand(Name, Category, () => Target.PerformClick())
+                {
+                    Shortcut = !string.IsNullOrEmpty(Item.ShortcutKeyDisplayString) ? Item.ShortcutKeyDisplayString
+                        : Item.ShortcutKeys != Keys.None ? new KeysConverter().ConvertToString(Item.ShortcutKeys) : "",
+                    Keywords = Item.Tag as string ?? "",
+                    IsEnabled = () => Target.Enabled && Target.Available,
+                });
+            }
+        }
+
+        private static string Clean(string Text) => (Text ?? "").Replace("&&", "\0").Replace("&", "").Replace("\0", "&").Replace("...", "").Trim();
+    }
+
+    /// <summary>
+    /// The account list's columns as saved in the settings: "visible:width" per column, in order ("1:130;0:120;...").
+    /// Plain text on purpose (the list's own SaveState uses BinaryFormatter, which is unsafe to read back from a file).
+    /// A saved layout is used only when it has exactly as many columns as the list now has.
+    /// </summary>
+    internal static class ColumnLayout
+    {
+        private const int MaxWidth = 5000;
+
+        public static string ToText(IEnumerable<(bool Visible, int Width)> Columns) =>
+            string.Join(";", Columns.Select(C => $"{(C.Visible ? 1 : 0)}:{C.Width.ToString(CultureInfo.InvariantCulture)}"));
+
+        public static bool TryParse(string Text, int ColumnCount, out List<(bool Visible, int Width)> Columns)
+        {
+            Columns = null;
+
+            if (string.IsNullOrEmpty(Text)) return false;
+
+            string[] Parts = Text.Split(';');
+
+            if (Parts.Length != ColumnCount) return false;
+
+            var Result = new List<(bool, int)>();
+
+            foreach (string Part in Parts)
+            {
+                string[] Pair = Part.Split(':');
+
+                if (Pair.Length != 2 || (Pair[0] != "0" && Pair[0] != "1")) return false;
+                if (!int.TryParse(Pair[1], NumberStyles.None, CultureInfo.InvariantCulture, out int Width) || Width > MaxWidth) return false;
+
+                Result.Add((Pair[0] == "1", Width));
+            }
+
+            Columns = Result;
+            return true;
         }
     }
 

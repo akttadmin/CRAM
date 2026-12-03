@@ -397,6 +397,9 @@
     <Compile Include="Classes\ProcessRoutes.cs" />
     <Compile Include="Classes\GameProxy.cs" />
     <Compile Include="Classes\UiLogic.cs" />
+    <Compile Include="Classes\ThemedMenus.cs" />
+    <Compile Include="Forms\CommandPalette.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\GroupProxyForm.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">
@@ -474,6 +477,7 @@
       <DependentUpon>AccountManager.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="AccountManager.Shell.cs"><DependentUpon>AccountManager.cs</DependentUpon><SubType>Form</SubType></Compile>
     <Compile Include="AccountManager.Designer.cs">
       <DependentUpon>AccountManager.cs</DependentUpon>
     </Compile>
