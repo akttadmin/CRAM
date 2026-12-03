@@ -88,6 +88,7 @@
     <Compile Include="WinDivertAddressTests.cs" />
     <Compile Include="AuthTicketErrorTests.cs" />
     <Compile Include="UiLogicTests.cs" />
+    <Compile Include="LaunchWaitTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

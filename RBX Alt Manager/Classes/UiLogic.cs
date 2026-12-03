@@ -293,5 +293,32 @@ namespace RBX_Alt_Manager.Classes
 
             return new Rectangle(X, Y, W, H);
         }
+
+        /// <summary>
+        /// Where to open a window next to the main window (Main = its bounds) so that it is fully on the main window's
+        /// screen: to its right, else its left (or with Below, below it, else above it), else centred over it.
+        /// </summary>
+        public static Point Beside(Rectangle Main, Size Child, IReadOnlyList<Rectangle> Screens, bool Below)
+        {
+            Rectangle S = Screens
+                .OrderByDescending(R => { Rectangle I = Rectangle.Intersect(R, Main); return I.Width * (long)I.Height; })
+                .First();
+
+            int ClampX(int X) => Math.Max(S.Left, Math.Min(X, S.Right - Child.Width));
+            int ClampY(int Y) => Math.Max(S.Top, Math.Min(Y, S.Bottom - Child.Height));
+
+            if (Below)
+            {
+                if (Main.Bottom + Child.Height <= S.Bottom) return new Point(ClampX(Main.Left), Main.Bottom);
+                if (Main.Top - Child.Height >= S.Top) return new Point(ClampX(Main.Left), Main.Top - Child.Height);
+            }
+            else
+            {
+                if (Main.Right + Child.Width <= S.Right) return new Point(Main.Right, ClampY(Main.Top));
+                if (Main.Left - Child.Width >= S.Left) return new Point(Main.Left - Child.Width, ClampY(Main.Top));
+            }
+
+            return new Point(ClampX(Main.Left + (Main.Width - Child.Width) / 2), ClampY(Main.Top + (Main.Height - Child.Height) / 2));
+        }
     }
 }

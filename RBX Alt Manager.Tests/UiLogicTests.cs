@@ -247,6 +247,57 @@ namespace RBX_Alt_Manager.Tests
             Assert.AreEqual(Bounds, new WindowPlacement(Bounds, false).FitTo(new[] { Screen1 }, new Size(784, 301)));
         }
 
+        // ---------------- windows opened beside the main window ----------------
+
+        private static readonly Size Child = new Size(400, 300);
+
+        [TestMethod]
+        public void Beside_RightOfTheMainWindow_WhenItFits()
+        {
+            Point P = WindowPlacement.Beside(new Rectangle(100, 100, 800, 500), Child, new[] { Screen1 }, Below: false);
+
+            Assert.AreEqual(new Point(900, 100), P);
+        }
+
+        [TestMethod]
+        public void Beside_LeftOfTheMainWindow_WhenOnlyThatFits()
+        {
+            Point P = WindowPlacement.Beside(new Rectangle(1000, 100, 800, 500), Child, new[] { Screen1 }, Below: false);
+
+            Assert.AreEqual(new Point(600, 100), P);
+        }
+
+        [TestMethod]
+        public void Beside_BelowTheMainWindow_WhenAskedAndItFits()
+        {
+            Point P = WindowPlacement.Beside(new Rectangle(100, 100, 800, 500), Child, new[] { Screen1 }, Below: true);
+
+            Assert.AreEqual(new Point(100, 600), P);
+        }
+
+        [DataTestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Beside_MaximizedMainWindow_StaysFullyOnTheScreen(bool Below)
+        {
+            var Maximized = new Rectangle(-8, -8, 1936, 1056); // how Windows reports a maximized window
+
+            Point P = WindowPlacement.Beside(Maximized, Child, new[] { Screen1 }, Below);
+
+            Assert.IsTrue(Screen1.Contains(new Rectangle(P, Child)), P.ToString());
+        }
+
+        [TestMethod]
+        public void Beside_UsesTheScreenTheMainWindowIsOn()
+        {
+            var Left = new Rectangle(-1920, 0, 1920, 1040);
+            var Main = new Rectangle(-1900, 50, 1880, 900); // on the left monitor, no room either side
+
+            Point P = WindowPlacement.Beside(Main, Child, new[] { Screen1, Left }, Below: false);
+
+            Assert.IsTrue(Left.Contains(new Rectangle(P, Child)), P.ToString());
+        }
+
         // ---------------- saved columns ----------------
 
         [TestMethod]

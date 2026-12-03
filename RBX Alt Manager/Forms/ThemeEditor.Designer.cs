@@ -58,6 +58,7 @@
             this.Selection.ItemHeight = 18;
             this.Selection.Items.AddRange(new object[] {
             "Accounts",
+            "Group Headers",
             "Buttons",
             "Forms",
             "Text Boxes",

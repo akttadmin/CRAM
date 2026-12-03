@@ -319,6 +319,7 @@ namespace RBX_Alt_Manager
 
             var LaunchMenu = Sub("&Launch",
                 Item("&Join Server", JoinServer_Click, Keys.Control | Keys.J, Keywords: "play launch start game"),
+                Item("Stop Launching", (s, e) => { CancelLaunching(); LaunchProgress = null; }, Keywords: "cancel bulk abort"),
                 Item("&Follow User", (s, e) => { if (string.IsNullOrWhiteSpace(UserID.Text)) UserID.Focus(); else Follow_Click(Follow, e); }, Keys.Control | Keys.Shift | Keys.F, Keywords: "join friend"),
                 Item("Edit Place ID", (s, e) => { PlaceID.Focus(); PlaceID.SelectAll(); }, Keys.Control | Keys.L, Keywords: "game"),
                 Item("Recent Games", (s, e) => RGForm.ShowForm(), Keywords: "history"),
@@ -353,7 +354,16 @@ namespace RBX_Alt_Manager
                 Sep(),
                 ColumnsItem, ShowGroupsItem, HideUsernamesItem, CompactRowsItem, SidePanelItem,
                 Sep(),
-                Item("Edit Theme...", EditTheme_Click, Keywords: "colors dark light"),
+                Sub("Text Colors",
+                    Item("Account List...", (s, e) => PickTextColor("account list", () => ThemeEditor.AccountForeground, C => ThemeEditor.AccountForeground = C), Keywords: "colour color font"),
+                    Item("Group Headers...", (s, e) => PickTextColor("group headers", () => GroupHeaderColor, C => ThemeEditor.GroupForeground = C), Keywords: "colour color font blue"),
+                    Item("Labels...", (s, e) => PickTextColor("labels", () => ThemeEditor.LabelForeground, C => ThemeEditor.LabelForeground = C), Keywords: "colour color font"),
+                    Item("Buttons...", (s, e) => PickTextColor("buttons", () => ThemeEditor.ButtonsForeground, C => ThemeEditor.ButtonsForeground = C), Keywords: "colour color font"),
+                    Item("Text Boxes...", (s, e) => PickTextColor("text boxes", () => ThemeEditor.TextBoxesForeground, C => ThemeEditor.TextBoxesForeground = C), Keywords: "colour color font"),
+                    Item("Menus && Windows...", (s, e) => PickTextColor("menus and windows", () => ThemeEditor.FormsForeground, C => ThemeEditor.FormsForeground = C), Keywords: "colour color font"),
+                    Sep(),
+                    Item("Group Headers Like Account List", (s, e) => SetTextColor(() => ThemeEditor.GroupForeground = Color.Empty), Keywords: "colour color reset default")),
+                Item("Edit Theme...", EditTheme_Click, Keywords: "colors dark light background"),
                 Item("Reset Layout", (s, e) => ResetLayout(), Keywords: "default window columns"));
 
             ViewMenu.DropDownOpening += (s, e) =>
@@ -610,6 +620,7 @@ namespace RBX_Alt_Manager
             int Total = AccountsList.Count, Shown = AccountsView.GetItemCount(), Selected = AccountsView.SelectedObjects.Count;
 
             string Counts = $"{Total} account{(Total == 1 ? "" : "s")}" + (Shown != Total ? $"  ·  {Shown} shown" : "") + (Selected > 0 ? $"  ·  {Selected} selected" : "");
+            if (LaunchProgress is string Launching) Counts = $"{Launching}  ·  {Counts}";
             string Proxy = ProxiedClients.DefaultProxy != null && ProxyEntry.TryParse(ProxiedClients.DefaultProxy, out ProxyEntry D) ? $"Default proxy: {D.HostPort}"
                 : General.Get<bool>("UseProxies") ? "Accounts without a proxy: pick from proxies.txt" : "Accounts without a proxy: direct";
             string Game = !GameProxy.Enabled() ? "Game client routing: off"
@@ -723,6 +734,28 @@ namespace RBX_Alt_Manager
             IniSettings.Save("RAMSettings.ini");
         }
 
+        private static Color GroupHeaderColor => ThemeEditor.GroupForeground.IsEmpty ? ThemeEditor.AccountForeground : ThemeEditor.GroupForeground;
+
+        /// <summary>Lets the user pick one text colour, then applies it everywhere and saves the theme.</summary>
+        private void PickTextColor(string What, Func<Color> Current, Action<Color> Set)
+        {
+            using (var Dialog = new ColorDialog { Color = Current(), FullOpen = true, AnyColor = true })
+            {
+                if (Dialog.ShowDialog(this) != DialogResult.OK) return;
+
+                SetTextColor(() => Set(Dialog.Color));
+                Program.Logger.Info($"Text colour of {What} set to {ThemeEditor.ToHexString(Dialog.Color)}");
+            }
+        }
+
+        private void SetTextColor(Action Change)
+        {
+            Change();
+            ThemeEditor.SaveTheme();
+            ApplyTheme();
+            AccountsView.Invalidate();
+        }
+
         private void ResetLayout()
         {
             if (MessageBox.Show("Reset the window size, side panel, columns and row height to their defaults?", "Reset Layout", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -748,6 +781,20 @@ namespace RBX_Alt_Manager
         }
 
         /// <summary>Colours for the parts the designer did not have (menus, status bar, filters).</summary>
+        /// <summary>
+        /// Puts a window next to this one, fully on this window's screen. Windows used to open at this window's right
+        /// or bottom edge, which is off the screen once this window is large or maximized.
+        /// </summary>
+        private void PlaceBeside(Form Child, bool Below)
+        {
+            if (Child.WindowState != FormWindowState.Normal) Child.WindowState = FormWindowState.Normal;
+
+            Rectangle Main = WindowState == FormWindowState.Minimized ? RestoreBounds : Bounds;
+
+            Child.StartPosition = FormStartPosition.Manual;
+            Child.Location = WindowPlacement.Beside(Main, Child.Size, Screen.AllScreens.Select(S => S.WorkingArea).ToList(), Below);
+        }
+
         private void ApplyShellTheme()
         {
             if (MainMenu == null) return;

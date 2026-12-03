@@ -309,6 +309,14 @@ namespace RBX_Alt_Manager.Forms
                 MessageBox.Show($"{x.Message} {x.StackTrace}", "Account Control", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Hide();
             }
+            catch (AggregateException x) // a failure inside the server task arrives wrapped; it used to crash this window
+            {
+                Exception Inner = x.GetBaseException();
+                Program.Logger.Error($"Account Control's server did not start: {Inner}");
+                MessageBox.Show($"Account Control's server could not start on port {AccountManager.AccountControl.Get("NexusPort")}:\n{Inner.Message}\n\n" +
+                    "Another program (or another copy of the account manager) may be using that port. You can choose another port in this window's Settings tab.",
+                    "Account Control", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
 
             SaveOutputToFileCheck.Checked = AccountManager.AccountControl.Get<bool>("SaveOutput");
             AllowExternalConnectionsCB.Checked = AccountManager.AccountControl.Get<bool>("AllowExternalConnections");

@@ -88,7 +88,9 @@ namespace RBX_Alt_Manager
 
         private bool IsResettingPassword;
         private bool IsDownloadingChromium;
-        private bool LaunchNext;
+        private volatile bool LaunchNext;
+        /// <summary>Shown in the status bar while several accounts are launched one after another.</summary>
+        private volatile string LaunchProgress;
         private CancellationTokenSource LauncherToken;
 
         private static readonly byte[] Entropy = new byte[] { 0x52, 0x4f, 0x42, 0x4c, 0x4f, 0x58, 0x20, 0x41, 0x43, 0x43, 0x4f, 0x55, 0x4e, 0x54, 0x20, 0x4d, 0x41, 0x4e, 0x41, 0x47, 0x45, 0x52, 0x20, 0x7c, 0x20, 0x3a, 0x29, 0x20, 0x7c, 0x20, 0x42, 0x52, 0x4f, 0x55, 0x47, 0x48, 0x54, 0x20, 0x54, 0x4f, 0x20, 0x59, 0x4f, 0x55, 0x20, 0x42, 0x55, 0x59, 0x20, 0x69, 0x63, 0x33, 0x77, 0x30, 0x6c, 0x66 };
@@ -1487,9 +1489,7 @@ namespace RBX_Alt_Manager
 
             ServerListForm.Busy = false; // incase it somehow bugs out
 
-            ServerListForm.StartPosition = FormStartPosition.Manual;
-            ServerListForm.Top = Top;
-            ServerListForm.Left = Right;
+            PlaceBeside(ServerListForm, Below: false);
         }
 
         private void HideUsernamesCheckbox_CheckedChanged(object sender, EventArgs e)
@@ -1925,19 +1925,14 @@ namespace RBX_Alt_Manager
         {
             if (ControlForm != null)
             {
-                ControlForm.Top = Bottom;
-                ControlForm.Left = Left;
+                PlaceBeside(ControlForm, Below: true);
                 ControlForm.Show();
                 ControlForm.BringToFront();
             }
             else
             {
-                ControlForm = new AccountControl
-                {
-                    StartPosition = FormStartPosition.Manual,
-                    Top = Bottom,
-                    Left = Left
-                };
+                ControlForm = new AccountControl();
+                PlaceBeside(ControlForm, Below: true);
                 ControlForm.Show();
                 ControlForm.ApplyTheme();
             }
@@ -1950,10 +1945,14 @@ namespace RBX_Alt_Manager
             bool AsyncJoin = General.Get<bool>("AsyncJoin");
             CancellationTokenSource Token = LauncherToken;
             var Failures = new List<string>();
+            int Index = 0;
 
             foreach (Account account in Accounts)
             {
                 if (Token.IsCancellationRequested) break;
+
+                Index++;
+                LaunchProgress = $"Launching {Index} of {Accounts.Count}";
 
                 long PlaceId = PlaceID;
                 string JobId = JobID;
@@ -1972,18 +1971,26 @@ namespace RBX_Alt_Manager
                     continue;
                 }
 
+                if (Index == Accounts.Count) break; // nothing left to wait for
+
                 if (AsyncJoin)
                 {
-                    while (!LaunchNext)
+                    while (!LaunchNext && !Token.IsCancellationRequested)
                         await Task.Delay(50);
                 }
                 else
-                    await Task.Delay(Delay * 1000);
+                    for (int SecondsLeft = Delay; SecondsLeft > 0 && !Token.IsCancellationRequested; SecondsLeft--)
+                    {
+                        LaunchProgress = $"Launched {Index} of {Accounts.Count}, next in {SecondsLeft} s";
+                        await Task.Delay(1000);
+                    }
 
                 LaunchNext = false;
             }
 
             LaunchNext = false;
+
+            if (ReferenceEquals(LauncherToken, Token)) LaunchProgress = null; // a newer launch has its own progress
 
             Token.Cancel();
             Token.Dispose();
@@ -2017,9 +2024,7 @@ namespace RBX_Alt_Manager
             else
                 SettingsForm.Show();
 
-            SettingsForm.StartPosition = FormStartPosition.Manual;
-            SettingsForm.Top = Top;
-            SettingsForm.Left = Right;
+            PlaceBeside(SettingsForm, Below: false);
         }
 
         private void HistoryIcon_MouseHover(object sender, EventArgs e) => RGForm.ShowForm();

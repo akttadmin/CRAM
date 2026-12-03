@@ -85,7 +85,7 @@ namespace RBX_Alt_Manager
             this.DefaultEncryptionButton = new System.Windows.Forms.Button();
             this.PasswordEncryptionButton = new System.Windows.Forms.Button();
             this.JobID = new RBX_Alt_Manager.Classes.BorderedTextBox();
-            this.AccountsView = new BrightIdeasSoftware.ObjectListView();
+            this.AccountsView = new RBX_Alt_Manager.Classes.ThemedListView();
             this.Username = ((BrightIdeasSoftware.OLVColumn)(new BrightIdeasSoftware.OLVColumn()));
             this.AccountAlias = ((BrightIdeasSoftware.OLVColumn)(new BrightIdeasSoftware.OLVColumn()));
             this.Description = ((BrightIdeasSoftware.OLVColumn)(new BrightIdeasSoftware.OLVColumn()));
@@ -1122,7 +1122,7 @@ namespace RBX_Alt_Manager
         private System.Windows.Forms.ToolStripMenuItem viewFieldsToolStripMenuItem;
         private System.Windows.Forms.Button SaveToAccount;
         private System.Windows.Forms.ToolTip SaveTooltip;
-        public BrightIdeasSoftware.ObjectListView AccountsView;
+        public RBX_Alt_Manager.Classes.ThemedListView AccountsView;
         private BrightIdeasSoftware.OLVColumn Group;
         private BrightIdeasSoftware.OLVColumn Username;
         private BrightIdeasSoftware.OLVColumn AccountAlias;

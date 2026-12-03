@@ -36,7 +36,8 @@ The window can be resized and maximized; its size, the side panel's width, the v
 - **Search** (**Ctrl+F**) above the list: every word must match a username, alias, description or group. `group:farm` matches the group only, `proxy:none` / `proxy:any` find accounts without / with their own proxy, `proxy:1.2.3` matches a proxy address. Esc clears it. The dropdown beside it shows one group.
 - **Side panel** (F9 to hide or show): **Launch** (Place ID, Job ID, Join Server, Servers & Games, Follow a user) and the selected **Account** (alias, description, browser, utilities, Account Control).
 - **Account list**: Enter joins the server, Delete removes, double-click or F2 edits the alias. The **Proxy** column shows where an account's traffic goes (its own proxy, the default proxy or the proxy pool), never a proxy's login.
-- **View** menu: choose columns, show or hide groups, hide usernames, compact rows, edit the theme, reset the layout.
+- **View** menu: choose columns, show or hide groups, hide usernames, compact rows, **Text Colors** (account list, group headers, labels, buttons, text boxes, menus), edit the theme, reset the layout.
+- **Launching several accounts**: select them and Join Server. They start one after another (Settings: a fixed launch delay, or Async Launching, which starts the next as soon as the previous client's window opens). The status bar shows the progress; Launch > Stop Launching stops after the current account.
 - **Status bar**: account counts (total, shown, selected), where accounts without a proxy connect, and whether the game client is routed (click it for the Proxy menu).
 
 # Proxies

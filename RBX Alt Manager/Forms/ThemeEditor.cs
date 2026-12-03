@@ -11,6 +11,8 @@ namespace RBX_Alt_Manager.Forms
     {
         public static Color AccountBackground = SystemColors.Control;
         public static Color AccountForeground = SystemColors.ControlText;
+        /// <summary>The account list's group headers; Empty means the same as AccountForeground.</summary>
+        public static Color GroupForeground = Color.Empty;
 
         public static Color ButtonsBackground = SystemColors.Control;
         public static Color ButtonsForeground = SystemColors.ControlText;
@@ -107,6 +109,7 @@ namespace RBX_Alt_Manager.Forms
 
             if (Theme.Exists("AccountsBG")) AccountBackground = ColorTranslator.FromHtml(Theme.Get("AccountsBG"));
             if (Theme.Exists("AccountsFG")) AccountForeground = ColorTranslator.FromHtml(Theme.Get("AccountsFG"));
+            if (Theme.Exists("GroupsFG")) try { GroupForeground = ColorTranslator.FromHtml(Theme.Get("GroupsFG")); } catch (Exception) { GroupForeground = Color.Empty; }
 
             if (Theme.Exists("ButtonsBG")) ButtonsBackground = ColorTranslator.FromHtml(Theme.Get("ButtonsBG"));
             if (Theme.Exists("ButtonsFG")) ButtonsForeground = ColorTranslator.FromHtml(Theme.Get("ButtonsFG"));
@@ -138,6 +141,7 @@ namespace RBX_Alt_Manager.Forms
 
             Theme.Set("AccountsBG", ToHexString(AccountBackground));
             Theme.Set("AccountsFG", ToHexString(AccountForeground));
+            if (GroupForeground.IsEmpty) Theme.RemoveProperty("GroupsFG"); else Theme.Set("GroupsFG", ToHexString(GroupForeground));
 
             Theme.Set("ButtonsBG", ToHexString(ButtonsBackground));
             Theme.Set("ButtonsFG", ToHexString(ButtonsForeground));
@@ -213,6 +217,10 @@ namespace RBX_Alt_Manager.Forms
                         AccountForeground = SelectColor.Color;
                         break;
 
+                    case "Group Headers":
+                        GroupForeground = SelectColor.Color;
+                        break;
+
                     case "Buttons":
                         ButtonsForeground = SelectColor.Color;
                         break;
@@ -243,6 +251,7 @@ namespace RBX_Alt_Manager.Forms
 
         private void ShowControls(params Control[] controls)
         {
+            SetBG.Visible = Selection.SelectedItem as string != "Group Headers"; // they use the account list's background
             SetBorder.Visible = false;
             ChangeStyle.Visible = false;
             HideHeaders.Visible = false;
