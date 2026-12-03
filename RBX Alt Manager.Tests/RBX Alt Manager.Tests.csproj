@@ -53,6 +53,7 @@
     <Compile Include="FakeSocksServer.cs" />
     <Compile Include="ProxyWireTests.cs" />
     <Compile Include="ProxyHealthTests.cs" />
+    <Compile Include="ProxySelectionTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

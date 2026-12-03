@@ -382,6 +382,7 @@
     <Compile Include="Classes\AccountBrowser.cs" />
     <Compile Include="Classes\ProxyEntry.cs" />
     <Compile Include="Classes\ProxyHealth.cs" />
+    <Compile Include="Classes\ProxySelection.cs" />
     <Compile Include="Classes\SocksBridge.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
