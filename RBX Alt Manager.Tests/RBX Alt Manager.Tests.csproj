@@ -60,6 +60,7 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -79,6 +80,7 @@
     <Compile Include="PortOwnerCacheTests.cs" />
     <Compile Include="RedirectCoreTests.cs" />
     <Compile Include="GameRelayTests.cs" />
+    <Compile Include="WinDivertFilesTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

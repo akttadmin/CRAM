@@ -391,6 +391,7 @@
     <Compile Include="Classes\RedirectCore.cs" />
     <Compile Include="Classes\GameTcpProxy.cs" />
     <Compile Include="Classes\GameUdpRelays.cs" />
+    <Compile Include="Classes\WinDivertFiles.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">
