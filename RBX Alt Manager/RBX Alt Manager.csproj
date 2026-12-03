@@ -388,6 +388,7 @@
     <Compile Include="Classes\GameRouting.cs" />
     <Compile Include="Classes\PortOwners.cs" />
     <Compile Include="Classes\PortOwnerCache.cs" />
+    <Compile Include="Classes\RedirectCore.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">
