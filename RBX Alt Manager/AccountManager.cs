@@ -1603,6 +1603,8 @@ namespace RBX_Alt_Manager
                 return;
             }
 
+            if (!StopGameProxy()) { e.Cancel = true; return; }
+
             ProxiedClients.Reset(); // close local proxy bridges
 
             AltManagerWS?.Stop();
@@ -1654,6 +1656,7 @@ namespace RBX_Alt_Manager
         private void copyRbxplayerLinkToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (SelectedAccount == null) return;
+            if (RefuseLaunchLink(SelectedAccount)) return;
 
             if (SelectedAccount.GetAuthTicket(out string Ticket))
             {
@@ -1770,6 +1773,7 @@ namespace RBX_Alt_Manager
         private void copyAppLinkToolStripMenuItem_Click(object sender, EventArgs e)
         {
             if (SelectedAccount == null) return;
+            if (RefuseLaunchLink(SelectedAccount)) return;
 
             if (SelectedAccount.GetAuthTicket(out string Ticket))
             {
@@ -2008,6 +2012,7 @@ namespace RBX_Alt_Manager
 
             bool AsyncJoin = General.Get<bool>("AsyncJoin");
             CancellationTokenSource Token = LauncherToken;
+            var Failures = new List<string>();
 
             foreach (Account account in Accounts)
             {
@@ -2022,7 +2027,13 @@ namespace RBX_Alt_Manager
                     if (!string.IsNullOrEmpty(account.GetField("SavedJobId"))) JobId = account.GetField("SavedJobId");
                 }
 
-                await account.JoinServer(PlaceId, JobId, FollowUser, VIPServer);
+                string Result = await account.JoinServer(PlaceId, JobId, FollowUser, VIPServer);
+
+                if (Result == null || !Result.Contains("Success"))
+                {
+                    Failures.Add(Result); // nothing was launched, so there is nothing to wait for
+                    continue;
+                }
 
                 if (AsyncJoin)
                 {
@@ -2039,6 +2050,9 @@ namespace RBX_Alt_Manager
 
             Token.Cancel();
             Token.Dispose();
+
+            if (Failures.Count > 0)
+                Utilities.InvokeIfRequired(this, () => MessageBox.Show(string.Join("\n\n", Failures.Distinct()), "Roblox Account Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning));
         }
 
         public void NextAccount() => LaunchNext = true;

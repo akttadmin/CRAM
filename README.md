@@ -32,14 +32,27 @@ If you ever want a friend to join a game using your account, make sure you have 
 # Proxies
 Right click an account and open **Proxy**:
 - **Set Proxy...**: one proxy per line. With several accounts selected they are assigned in order, cycling (P1, P2, P3, P1, ...). A bad line rejects the whole paste and names the line.
-- **Test Proxy**: the time to open a tunnel through the proxy, or the exact reason it failed (unreachable, login rejected, refused), plus the exit IP.
+- **Test Proxy**: the time to open a tunnel through the proxy, or the exact reason it failed (unreachable, login rejected, refused), the exit IP, and whether the proxy supports UDP (needed for the game client).
 - **Default Proxy**: used for all traffic not covered by an account's own proxy. Stored encrypted (DPAPI).
+- **Route Roblox game client through proxy** (on by default), **Install WinDivert driver...**, **Restart as administrator**: see below.
 
 Accepted forms: `socks5://host:port`, `socks5://user:pass@host:port`, `socks5://host:port@user:pass`, `host:port:user:pass`, `socks5://[2001:db8::1]:1080`. Schemes: http, https, socks4, socks4a, socks5, socks5h (no scheme = http). Special characters in a login can be percent-encoded.
 
 How a route is chosen: the account's own proxy, then the default proxy, then (if `UseProxies=true` in RAMSettings.ini) a pick from `proxies.txt`, which is then saved onto the account so it always appears from the same IP. Traffic goes direct **only** when none of these is configured. A proxy that is invalid, down or refuses the login blocks the account's traffic and browser; it never falls back to your own connection, and accounts are never moved to another proxy automatically.
 
-What is proxied: the account browser and every Roblox API request made for an account. Host names are always resolved by the proxy (no local DNS lookups), and the browser's WebRTC is restricted to the proxy. Not proxied: the Roblox game client itself, update checks and downloads (GitHub, Chromium, VC++), and requests that are not about an account (game lists, thumbnails) unless a default proxy is set. The proxy's own host name is looked up locally; enter proxies as IP addresses to avoid even that. Proxy passwords are shown nowhere: the Fields window, account dumps and the web API show `host:port (with login)` only.
+What is proxied: the account browser and every Roblox API request made for an account. Host names are always resolved by the proxy (no local DNS lookups), and the browser's WebRTC is restricted to the proxy. Not proxied: update checks and downloads (GitHub, Chromium, VC++), and requests that are not about an account (game lists, thumbnails) unless a default proxy is set. The proxy's own host name is looked up locally; enter proxies as IP addresses to avoid even that. Proxy passwords are shown nowhere: the Fields window, account dumps and the web API show `host:port (with login)` only.
+
+## The Roblox game client
+With **Route Roblox game client through proxy** on, the Roblox client launched for an account with a proxy connects through that proxy too: its HTTPS and its game traffic (UDP). Nothing is injected into Roblox: the [WinDivert](https://reqrypt.org/windivert.html) driver redirects that client's connections from outside it, recognising the client by the browser tracker id the account manager puts on its command line. Requirements:
+- **Administrator rights** (Proxy > Restart as administrator).
+- **The WinDivert driver** (Proxy > Install WinDivert driver...). It downloads the official WinDivert 2.2.2 release from GitHub, checks it against pinned SHA-256 hashes and installs it into a `WinDivert` folder next to the app. Windows Security and other antivirus programs often flag WinDivert as a potentially unwanted tool, because it can intercept network traffic; if the install fails or the files disappear, add an exclusion for that folder only.
+- **A SOCKS5 proxy that supports UDP** (UDP ASSOCIATE). HTTP and SOCKS4 proxies cannot carry game traffic. Test Proxy shows whether a proxy supports UDP.
+
+If any of these is missing, or the proxy fails its UDP check, the client is **not launched** and the reason is shown; it is never launched on your own connection. Copying a launch link is refused for such accounts for the same reason. Clients that the account manager did not launch, and accounts without a proxy, are not affected.
+
+How it works: while a proxied client runs, every outbound TCP/UDP packet of the computer passes through the account manager (other programs' packets are passed on unchanged, which costs a little CPU). The redirector starts with the first proxied launch and stops about 90 seconds after the last proxied client exits. A Windows Firewall rule named "Roblox Account Manager - game proxy" admits the local port the redirected connections arrive on; it is removed when the redirector stops. Closing the account manager while proxied clients run closes those clients (after asking), because their traffic could no longer go through the proxy.
+
+Limits: Roblox's DNS lookups are made by Windows on its behalf and cannot be told apart from other programs', so they use your normal DNS (they show which Roblox servers are looked up, not your account). A proxied client's IPv6 traffic is dropped, so it uses IPv4, which is proxied. Fragmented IPv4 packets are passed on unchanged (Roblox does not normally send them). If the account manager crashes while a proxied client runs, that client's further traffic is no longer redirected; close it. Turning the setting off lets proxied accounts' clients launch on your own connection, as before.
 
 # Download
 To install this, head over to the [Releases](https://github.com/ic3w0lf22/Roblox-Account-Manager/releases) section and download the rar file at the very top, once downloaded, extract the files into a folder on your desktop and run RBX Alt Manager.exe.

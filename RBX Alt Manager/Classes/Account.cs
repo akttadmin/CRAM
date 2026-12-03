@@ -511,6 +511,15 @@ namespace RBX_Alt_Manager
                 BrowserTrackerID = r.Next(100000, 175000).ToString() + r.Next(100000, 900000).ToString(); // oh god this is ugly
             }
 
+            // A proxied account's client is launched only once its traffic can be routed through the proxy.
+            string GameProxyProblem = await Task.Run(() => GameProxy.BeforeLaunch(this));
+
+            if (GameProxyProblem != null)
+            {
+                Program.Logger.Warn($"Not launching Roblox for {Username}: {GameProxyProblem}");
+                return $"ERROR: Roblox was not launched for {Username} because its game traffic could not go through the account's proxy.\n{GameProxyProblem}";
+            }
+
             try { ClientSettingsPatcher.PatchSettings(); } catch (Exception Ex) { Program.Logger.Error($"Failed to patch ClientAppSettings: {Ex}"); }
 
             if (!GetCSRFToken(out string Token)) return $"ERROR: Account Session Expired, re-add the account or try again. (Invalid X-CSRF-Token)\n{Token}";
