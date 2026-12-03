@@ -258,13 +258,17 @@ namespace RBX_Alt_Manager.Classes
         {
             switch (Upstream.Scheme)
             {
-                case ProxyScheme.Socks5: return Socks5(Upstream, S, Host, Port);
+                case ProxyScheme.Socks5: return Socks5Request(Upstream, S, 1, Host, Port);
                 case ProxyScheme.Socks4: return Socks4(Upstream, S, Host, Port);
                 default: return HttpConnect(Upstream, S, Host, Port);
             }
         }
 
-        private static async Task Socks5(ProxyEntry Upstream, NetworkStream S, string Host, int Port)
+        /// <summary>
+        /// Greeting, optional RFC 1929 login, then one request (1 = CONNECT, 3 = UDP ASSOCIATE).
+        /// Returns the proxy's BND.ADDR (an IP literal or a name) and BND.PORT. Errors never contain the credentials.
+        /// </summary>
+        internal static async Task<Tuple<string, int>> Socks5Request(ProxyEntry Upstream, Stream S, byte Command, string Host, int Port)
         {
             bool Auth = Upstream.HasCredentials;
 
@@ -292,21 +296,26 @@ namespace RBX_Alt_Manager.Classes
 
             var Req = new MemoryStream();
 
-            Req.Write(new byte[] { 5, 1, 0 }, 0, 3);
+            Req.Write(new byte[] { 5, Command, 0 }, 0, 3);
             WriteTarget(Req, Host, Port);
 
             await Write(S, Req.ToArray()).ConfigureAwait(false);
 
             byte[] Rep = await ReadExact(S, 4).ConfigureAwait(false);
 
+            if (Rep[0] != 5) throw new IOException("the proxy sent an invalid reply");
             if (Rep[1] != 0) throw new IOException(Socks5Error(Rep[1]));
 
-            // Skip BND.ADDR / BND.PORT.
-            int AddrLen = Rep[3] == 1 ? 4 : Rep[3] == 4 ? 16 : Rep[3] == 3 ? (await ReadExact(S, 1).ConfigureAwait(false))[0] : -1;
+            byte[] Addr;
 
-            if (AddrLen < 0) throw new IOException("the proxy sent an invalid reply");
+            if (Rep[3] == 1) Addr = await ReadExact(S, 4).ConfigureAwait(false);
+            else if (Rep[3] == 4) Addr = await ReadExact(S, 16).ConfigureAwait(false);
+            else if (Rep[3] == 3) Addr = await ReadExact(S, (await ReadExact(S, 1).ConfigureAwait(false))[0]).ConfigureAwait(false);
+            else throw new IOException("the proxy sent an invalid reply");
 
-            await ReadExact(S, AddrLen + 2).ConfigureAwait(false);
+            byte[] P = await ReadExact(S, 2).ConfigureAwait(false);
+
+            return Tuple.Create(Rep[3] == 3 ? Encoding.ASCII.GetString(Addr) : new IPAddress(Addr).ToString(), P[0] << 8 | P[1]);
         }
 
         /// <summary>RFC 1928 address: IP literals as IPv4/IPv6, anything else as a domain name (resolved by the proxy).</summary>

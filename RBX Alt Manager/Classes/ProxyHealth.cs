@@ -46,6 +46,19 @@ namespace RBX_Alt_Manager.Classes
             catch (SocketException Ex) { return new Result { Error = $"could not reach the proxy ({Ex.SocketErrorCode})" }; }
         }
 
+        /// <summary>Whether the proxy can carry the Roblox client's game traffic: opens (and closes) one SOCKS5 UDP association.</summary>
+        public static async Task<Result> CheckUdpAsync(ProxyEntry Proxy, int TimeoutMs = 10000)
+        {
+            var Timer = Stopwatch.StartNew();
+
+            try
+            {
+                using (await Socks5Udp.OpenAsync(Proxy, TimeoutMs).ConfigureAwait(false))
+                    return new Result { Ok = true, LatencyMs = Timer.ElapsedMilliseconds };
+            }
+            catch (IOException Ex) { return new Result { Error = Ex.Message }; }
+        }
+
         /// <summary>The public IP address seen through the proxy, or null if the request fails. Goes through a bridge, never direct.</summary>
         public static async Task<string> GetExitIpAsync(ProxyEntry Proxy, int TimeoutMs)
         {

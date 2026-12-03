@@ -110,6 +110,8 @@ namespace RBX_Alt_Manager.Tests
 
             Seen.Enqueue(new SocksRequest { Version = 5, Command = Req[1], AddressType = Req[3], Host = Host, Port = Port, User = User });
 
+            if (Req[1] == 3) { await ServeUdpAssociate(S); return; }
+
             // Relay only to loopback, so tests never reach the internet.
             if (RelayToLoopback && (Host == "127.0.0.1" || Host == "localhost"))
             {
@@ -130,6 +132,69 @@ namespace RBX_Alt_Manager.Tests
 
         /// <summary>When true, CONNECTs to 127.0.0.1/localhost are really relayed (everything else is still refused).</summary>
         public bool RelayToLoopback;
+
+        /// <summary>When true, UDP ASSOCIATE is served with a loopback relay (only loopback targets); otherwise it gets REP 07, like a TCP-only proxy.</summary>
+        public bool Udp;
+
+        /// <summary>When true the ASSOCIATE reply names 0.0.0.0 as the relay address (the client must use the proxy's own IP), else 127.0.0.1.</summary>
+        public bool UdpReplyUnspecified = true;
+
+        /// <summary>Datagrams the relay received from the client, as (target host:port, payload text).</summary>
+        public readonly ConcurrentQueue<string> UdpSeen = new ConcurrentQueue<string>();
+
+        private async Task ServeUdpAssociate(Stream S)
+        {
+            if (!Udp) { await Write(S, 5, 7, 0, 1, 0, 0, 0, 0, 0, 0); return; } // REP 07: command not supported
+
+            using (var Relay = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            {
+                int RelayPort = ((IPEndPoint)Relay.Client.LocalEndPoint).Port;
+                byte A = (byte)(UdpReplyUnspecified ? 0 : 127), D = (byte)(UdpReplyUnspecified ? 0 : 1);
+
+                await Write(S, 5, 0, 0, 1, A, 0, 0, D, (byte)(RelayPort >> 8), (byte)RelayPort);
+
+                IPEndPoint Client = null;
+
+                Task Pump = Task.Run(async () =>
+                {
+                    while (true)
+                    {
+                        UdpReceiveResult R;
+                        try { R = await Relay.ReceiveAsync(); } catch (Exception) { return; }
+
+                        if (Client == null || R.RemoteEndPoint.Equals(Client))
+                        {
+                            // From the client: 00 00 FRAG 01 addr(4) port(2) data
+                            Client = R.RemoteEndPoint;
+                            byte[] B = R.Buffer;
+                            if (B.Length < 10 || B[2] != 0 || B[3] != 1) continue;
+
+                            var Target = new IPEndPoint(new IPAddress(new[] { B[4], B[5], B[6], B[7] }), B[8] << 8 | B[9]);
+                            byte[] Data = new byte[B.Length - 10];
+                            Buffer.BlockCopy(B, 10, Data, 0, Data.Length);
+
+                            UdpSeen.Enqueue($"{Target}|{Encoding.ASCII.GetString(Data)}");
+
+                            if (IPAddress.IsLoopback(Target.Address)) await Relay.SendAsync(Data, Data.Length, Target);
+                        }
+                        else
+                        {
+                            // From a target: wrap and hand back to the client.
+                            byte[] Addr = R.RemoteEndPoint.Address.GetAddressBytes();
+                            byte[] Out = new byte[10 + R.Buffer.Length];
+                            Out[3] = 1;
+                            Buffer.BlockCopy(Addr, 0, Out, 4, 4);
+                            Out[8] = (byte)(R.RemoteEndPoint.Port >> 8); Out[9] = (byte)R.RemoteEndPoint.Port;
+                            Buffer.BlockCopy(R.Buffer, 0, Out, 10, R.Buffer.Length);
+                            await Relay.SendAsync(Out, Out.Length, Client);
+                        }
+                    }
+                });
+
+                // RFC 1928: the association lives as long as the control connection.
+                try { while (await S.ReadAsync(new byte[1], 0, 1) > 0) { } } catch (Exception) { }
+            }
+        }
 
         private async Task Serve4(Stream S)
         {
