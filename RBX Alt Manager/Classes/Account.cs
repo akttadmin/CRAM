@@ -109,6 +109,12 @@ namespace RBX_Alt_Manager
 
         public RestRequest MakeRequest(string url, Method method = Method.Get) => new RestRequest(url, method).AddCookie(".ROBLOSECURITY", SecurityToken, "/", ".roblox.com");
 
+        /// <summary>POST /v1/authentication-ticket with an empty JSON body: Roblox answers 415 UnsupportedMediaType without one.</summary>
+        internal RestRequest TicketRequest(string CsrfToken) => MakeRequest("/v1/authentication-ticket/", Method.Post)
+            .AddHeader("X-CSRF-TOKEN", CsrfToken)
+            .AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP")
+            .AddStringBody("{}", "application/json");
+
         public bool GetAuthTicket(out string Ticket)
         {
             Ticket = string.Empty;
@@ -116,7 +122,7 @@ namespace RBX_Alt_Manager
 
             if (!GetCSRFToken(out string Token)) { LastAuthTicketError = $"session check failed: {Truncate(Token)}"; return false; }
 
-            RestRequest request = MakeRequest("/v1/authentication-ticket/", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
+            RestRequest request = TicketRequest(Token);
 
             RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 

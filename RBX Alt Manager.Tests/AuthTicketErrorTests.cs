@@ -41,6 +41,40 @@ namespace RBX_Alt_Manager.Tests
         }
 
         [TestMethod]
+        public async Task TicketRequest_SendsAJsonBody()
+        {
+            // Roblox answers 415 UnsupportedMediaType to a body-less POST /v1/authentication-ticket.
+            var Listener = new HttpListener();
+            int Port = new System.Random().Next(40000, 60000);
+            Listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+            Listener.Start();
+
+            try
+            {
+                var Seen = new TaskCompletionSource<string>();
+
+                _ = Task.Run(async () =>
+                {
+                    var Ctx = await Listener.GetContextAsync();
+                    string Body = new System.IO.StreamReader(Ctx.Request.InputStream).ReadToEnd();
+                    Seen.TrySetResult($"{Ctx.Request.HttpMethod}|{Ctx.Request.ContentType}|{Body}|{Ctx.Request.Headers["X-CSRF-TOKEN"]}");
+                    Ctx.Response.Close();
+                });
+
+                var Acc = new Account { SecurityToken = "cookie" };
+                await new RestClient($"http://127.0.0.1:{Port}").ExecuteAsync(Acc.TicketRequest("tok"));
+
+                string[] Parts = (await Seen.Task).Split('|');
+
+                Assert.AreEqual("POST", Parts[0]);
+                StringAssert.StartsWith(Parts[1], "application/json");
+                Assert.AreEqual("{}", Parts[2]);
+                Assert.AreEqual("tok", Parts[3]);
+            }
+            finally { Listener.Stop(); }
+        }
+
+        [TestMethod]
         public async Task NoAnswer_IsAConnectionFailure()
         {
             RestResponse R = await new RestClient("http://127.0.0.1:9").ExecuteAsync(new RestRequest("/", Method.Post));
