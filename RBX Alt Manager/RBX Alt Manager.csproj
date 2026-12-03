@@ -383,6 +383,7 @@
     <Compile Include="Classes\ProxiedClients.cs" />
     <Compile Include="Classes\SecretSetting.cs" />
     <Compile Include="Classes\SocksBridge.cs" />
+    <Compile Include="Classes\Packet.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">

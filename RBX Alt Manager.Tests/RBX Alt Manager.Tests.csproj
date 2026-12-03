@@ -72,6 +72,7 @@
     <Compile Include="SecretSettingTests.cs" />
     <Compile Include="ArchitectureTests.cs" />
     <Compile Include="ChromiumProxyTests.cs" />
+    <Compile Include="PacketTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
