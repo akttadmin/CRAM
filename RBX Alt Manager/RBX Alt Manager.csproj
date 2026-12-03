@@ -386,6 +386,7 @@
     <Compile Include="Classes\Packet.cs" />
     <Compile Include="Classes\Socks5Udp.cs" />
     <Compile Include="Classes\GameRouting.cs" />
+    <Compile Include="Classes\PortOwners.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">

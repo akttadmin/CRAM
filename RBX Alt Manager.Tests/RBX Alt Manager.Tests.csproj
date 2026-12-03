@@ -75,6 +75,7 @@
     <Compile Include="PacketTests.cs" />
     <Compile Include="Socks5UdpTests.cs" />
     <Compile Include="GameRoutingTests.cs" />
+    <Compile Include="PortOwnersTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
