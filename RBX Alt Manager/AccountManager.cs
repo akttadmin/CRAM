@@ -50,6 +50,7 @@ namespace RBX_Alt_Manager
         public static RestClient AccountClient;
         public static RestClient GameJoinClient;
         public static RestClient Web13Client;
+        public static RestClient ApisClient;
         public static string CurrentPlaceId { get => Instance.PlaceID.Text; }
         public static string CurrentJobId { get => Instance.JobID.Text; }
         private ArgumentsForm afform;
@@ -549,7 +550,7 @@ namespace RBX_Alt_Manager
             RestRequest request = LastValidAccount?.MakeRequest("v1/usernames/users", Method.Post) ?? new RestRequest("v1/usernames/users", Method.Post);
             request.AddJsonBody(new { usernames = new string[] { Username } });
 
-            response = UsersClient.Execute(request);
+            response = (LastValidAccount?.Http(UsersClient) ?? ProxiedClients.Anonymous(UsersClient)).Execute(request);
 
             if (response.StatusCode == HttpStatusCode.OK && response.Content.TryParseJson(out JObject UserData) && UserData.ContainsKey("data") && UserData["data"].Count() >= 1)
             {
@@ -646,6 +647,8 @@ namespace RBX_Alt_Manager
             if (UpdateDir.Exists)
                 UpdateDir.RecursiveDelete();
 
+            SetupProxies();
+
             afform = new ArgumentsForm();
             ServerListForm = new ServerList();
             UtilsForm = new AccountUtils();
@@ -663,6 +666,7 @@ namespace RBX_Alt_Manager
             UsersClient = new RestClient("https://users.roblox.com");
             FriendsClient = new RestClient("https://friends.roblox.com");
             Web13Client = new RestClient("https://web.roblox.com/");
+            ApisClient = new RestClient("https://apis.roblox.com/");
 
             if (File.Exists(SaveFilePath))
                 LoadAccounts();
@@ -963,7 +967,7 @@ namespace RBX_Alt_Manager
                         acc.CSRFToken,
                         LastUsed = acc.LastUse.ToRobloxTick(),
                         Cookie = ShowCookies ? acc.SecurityToken : null,
-                        acc.Fields,
+                        Fields = acc.FieldsForDisplay(), // never the proxy's login
                     };
 
                     Objects.Add(AccountObject);
@@ -1599,6 +1603,8 @@ namespace RBX_Alt_Manager
                 return;
             }
 
+            ProxiedClients.Reset(); // close local proxy bridges
+
             AltManagerWS?.Stop();
 
             if (PlaceID == null || string.IsNullOrEmpty(PlaceID.Text)) return;
@@ -1733,7 +1739,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = new RestRequest($"v2/assets/{PlaceID.Text}/details", Method.Get);
             request.AddHeader("Accept", "application/json");
-            RestResponse response = await EconClient.ExecuteAsync(request);
+            RestResponse response = await ProxiedClients.Anonymous(EconClient).ExecuteAsync(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK && response.Content.StartsWith("{") && response.Content.EndsWith("}"))
             {
@@ -2118,7 +2124,7 @@ namespace RBX_Alt_Manager
                     builder.AppendLine($"Email Status: {await Account.GetEmailJSON()}");
                     builder.AppendLine($"User Info: {UserInfo}");
                     builder.AppendLine($"Other: {await Account.GetMobileInfo()}");
-                    builder.AppendLine($"Fields: {JsonConvert.SerializeObject(Account.Fields)}");
+                    builder.AppendLine($"Fields: {JsonConvert.SerializeObject(Account.FieldsForDisplay())}");
 
                     string FileName = Path.Combine(Environment.CurrentDirectory, "AccountDumps", Account.Username + ".txt");
 

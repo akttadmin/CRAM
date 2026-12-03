@@ -54,6 +54,20 @@ namespace RBX_Alt_Manager.Classes
 
         public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(CanonicalUrl);
 
+        /// <summary>
+        /// How a stored proxy setting is shown anywhere a person or another program can see it (UI, dumps, web API):
+        /// scheme://host:port, "(with login)" if it has credentials, or "invalid proxy" for a broken value, which
+        /// blocks traffic rather than meaning "none". Blank stays blank.
+        /// </summary>
+        public static string Redact(string Stored)
+        {
+            if (string.IsNullOrWhiteSpace(Stored)) return Stored;
+
+            return TryParse(Stored, out ProxyEntry Entry) ? Entry.ToString() : InvalidDisplay;
+        }
+
+        public const string InvalidDisplay = "invalid proxy (requests are blocked)";
+
         public static bool TryParse(string Text, out ProxyEntry Entry) => TryParse(Text, out Entry, out _);
 
         /// <summary>Parses one proxy. On failure <paramref name="Error"/> says why, without repeating the input (it may hold a password).</summary>

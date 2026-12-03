@@ -123,7 +123,7 @@ namespace RBX_Alt_Manager.Classes
                 var Request = new RestRequest("v1/batch", Method.Post);
                 Request.AddJsonBody(Pending.ToArray());
 
-                var Response = await ThumbnailAPI.ExecuteAsync(Request);
+                var Response = await ProxiedClients.Anonymous(ThumbnailAPI).ExecuteAsync(Request);
 
                 if (!Response.IsSuccessful)
                     throw new HttpException($"{Response.StatusCode} Batch request failed\nBody: {Pending.ToArray()}\nError: {Response.ErrorMessage}");
@@ -162,7 +162,7 @@ namespace RBX_Alt_Manager.Classes
 
                 Request.AddCookie(".ROBLOSECURITY", AccountManager.LastValidAccount?.SecurityToken, "/", ".roblox.com");
 
-                RestResponse DetailsResponse = await GamesAPI.ExecuteAsync(Request);
+                RestResponse DetailsResponse = await ProxiedClients.For(AccountManager.LastValidAccount, GamesAPI).ExecuteAsync(Request);
 
                 if (DetailsResponse.IsSuccessful)
                 {
@@ -191,7 +191,7 @@ namespace RBX_Alt_Manager.Classes
 
             Request.AddCookie(".ROBLOSECURITY", AccountManager.LastValidAccount?.SecurityToken, "/", ".roblox.com");
 
-            var Response = await ThumbnailAPI.ExecuteAsync(Request);
+            var Response = await ProxiedClients.For(AccountManager.LastValidAccount, ThumbnailAPI).ExecuteAsync(Request);
 
             if (!Response.IsSuccessful) {
                 Program.Logger.Error($"{Response.StatusCode} Asset Image request failed\nError: {Response.ErrorMessage}\nContent: {Response.Content}");

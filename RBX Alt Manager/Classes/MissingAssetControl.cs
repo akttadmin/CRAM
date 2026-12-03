@@ -71,7 +71,7 @@ namespace RBX_Alt_Manager.Classes
 
                 Request.AddCookie(".ROBLOSECURITY", AccountManager.SelectedAccount?.SecurityToken ?? AccountManager.LastValidAccount?.SecurityToken ?? "", "/", ".roblox.com");
 
-                var Response = await AccountManager.EconClient.ExecuteAsync(Request);
+                var Response = await ProxiedClients.For(AccountManager.SelectedAccount ?? AccountManager.LastValidAccount, AccountManager.EconClient).ExecuteAsync(Request);
 
                 if (Response.IsSuccessful)
                 {
@@ -107,7 +107,7 @@ namespace RBX_Alt_Manager.Classes
                 Request.AddHeader("X-CSRF-Token", CSRF);
                 Request.AddCookie(".ROBLOSECURITY", MA.account.SecurityToken, "/", ".roblox.com");
 
-                var Response = await AccountManager.EconClient.ExecuteAsync(Request);
+                var Response = await MA.account.Http(AccountManager.EconClient).ExecuteAsync(Request);
 
                 Program.Logger.Info($"Attempting to purchase {AssetId} (Product: {Asset["ProductId"]}): [{Response.StatusCode}] {Response.Content}");
 

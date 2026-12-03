@@ -95,7 +95,7 @@ namespace RBX_Alt_Manager
 
             AccountName.Text = "Viewing Fields of " + account.Username;
 
-            foreach (KeyValuePair<string, string> Key in account.Fields) AddField(Key.Key, Key.Value);
+            foreach (KeyValuePair<string, string> Key in account.FieldsForDisplay()) AddField(Key.Key, Key.Value); // the proxy shows host:port only
 
             Show();
             WindowState = FormWindowState.Normal;

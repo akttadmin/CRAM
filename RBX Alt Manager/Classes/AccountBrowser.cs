@@ -16,7 +16,6 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WebSocketSharp;
-using Yove.Proxy;
 
 namespace RBX_Alt_Manager.Classes
 {
@@ -28,8 +27,14 @@ namespace RBX_Alt_Manager.Classes
 
         private readonly Dictionary<string, string> Images = new Dictionary<string, string>();
         private readonly HashSet<string> Solved = new HashSet<string>();
-        private ProxyClient Proxy = null;
+        private SocksBridge Proxy = null;
+        private ProxyEntry ActiveProxy = null;
+        private bool ActiveProxyFromPool; // only pool picks get pinned to a newly added account
+        private readonly Account TargetAccount;
         private string Password;
+
+        /// <summary>Account field that pins an account to one proxy, e.g. "socks5://user:pass@1.2.3.4:1080". Contains a password: show it with ProxyEntry.Redact.</summary>
+        public const string ProxyFieldName = "Proxy";
 
         public Browser browser;
         public Page page;
@@ -40,6 +45,8 @@ namespace RBX_Alt_Manager.Classes
 
         public AccountBrowser(Account account, string Url = null, string Script = null, Func<Page, Task> PostNavigation = null)
         {
+            TargetAccount = account;
+
             _ = LaunchBrowser(Url ?? string.Empty, Script: Script, PostNavigation: PostNavigation, PostPageCreation: () => page.SetCookieAsync(new CookieParam
             {
                 Name = ".ROBLOSECURITY",
@@ -77,66 +84,10 @@ namespace RBX_Alt_Manager.Classes
             if (Arguments == null)
                 Args.AddRange(new string[] { $"--window-size=\"{(int)Size.X},{(int)Size.Y}\"", $"--window-position=\"{(int)Position.X},{(int)Position.Y}\"" });
 
-            string ProxiesPath = Path.Combine(Environment.CurrentDirectory, "proxies.txt");
-            string ProxyString = string.Empty, Username = string.Empty, Password = string.Empty;
+            if (!await SelectProxy()) return; // a configured proxy is invalid or down: never fall back to a direct connection
 
-            if (AccountManager.General.Get<bool>("UseProxies") && File.Exists(ProxiesPath))
-            { // Format: [optional protocol://]ip:port@user:pass / socks5://1.2.3.4:999@user:pass
-                Random Rng = new Random();
-                int Timeout = AccountManager.General.Exists("ProxyTimeout") ? AccountManager.General.Get<int>("ProxyTimeout") : 3000;
-                int Limit = AccountManager.General.Exists("ProxyTestLimit") ? AccountManager.General.Get<int>("ProxyTestLimit") : 10;
-                List<string> Proxies = File.ReadAllLines(ProxiesPath).ToList();
-
-                Proxies.OrderBy(x => Rng.Next());
-
-                for (int i = 0; i < Limit; i++)
-                {
-                    if (i > Proxies.Count - 1) break;
-
-                    ProxyString = Proxies[i];
-
-                    string _Proxy = ProxyString;
-
-                    if (_Proxy.Contains("://"))
-                        _Proxy = _Proxy.Substring(_Proxy.IndexOf("://") + 3);
-
-                    Uri ProxyUrl = new Uri($"http://{(_Proxy.Contains("@") ? _Proxy.Substring(0, _Proxy.IndexOf('@')) : _Proxy)}");
-
-                    if (ProxyString.Contains("@") && ProxyString.Substring(ProxyString.IndexOf('@')).Contains(':'))
-                    {
-                        string Combo = ProxyString.Substring(ProxyString.IndexOf('@') + 1);
-
-                        ProxyString = ProxyString.Substring(0, ProxyString.IndexOf('@'));
-                        Username = Combo.Substring(0, Combo.IndexOf(':'));
-                        Password = Combo.Substring(Combo.IndexOf(':') + 1);
-                    }
-
-                    ProxyType Protocol = ProxyType.Http;
-
-                    if (ProxyString.StartsWith("socks5://"))
-                        Protocol = ProxyType.Socks5;
-                    else if (ProxyString.StartsWith("socks4://"))
-                        Protocol = ProxyType.Socks4;
-
-                    Proxy = new ProxyClient(ProxyUrl.Host, ProxyUrl.Port, Username, Password, Protocol);
-
-                    using (var Handler = new HttpClientHandler() { Proxy = Proxy })
-                    using (var Client = new HttpClient(Handler) { Timeout = TimeSpan.FromMilliseconds(Timeout) })
-                        try { (await Client.GetAsync("https://auth.roblox.com/")).EnsureSuccessStatusCode(); } catch { ProxyString = string.Empty; }
-
-                    if (!string.IsNullOrEmpty(ProxyString)) break;
-                }
-
-                if (!string.IsNullOrEmpty(ProxyString))
-                {
-                    ProxyString = Proxy?.GetProxy(null).Authority ?? ProxyString;
-
-                    if (ProxyString.StartsWith("http://") || ProxyString.StartsWith("https://"))
-                        ProxyString = ProxyString.Substring(ProxyString.IndexOf("://") + 3);
-
-                    Args.Add($"--proxy-server={ProxyString}");
-                }
-            }
+            if (Proxy != null)
+                Args.AddRange(ProxySelection.ChromiumArgs(Proxy.Authority)); // local bridge + DNS/WebRTC leak guards
 
             var Options = new LaunchOptions { Headless = false, DefaultViewport = null, Args = Args.ToArray(), IgnoreHTTPSErrors = true };
 
@@ -145,7 +96,16 @@ namespace RBX_Alt_Manager.Classes
             browser = (Browser)await new PuppeteerExtra().Use(new StealthPlugin()).LaunchAsync(Options);
             page = (Page)(await browser.PagesAsync())[0];
 
-            if (Proxy != null) browser.Disconnected += (s, e) => Proxy.Dispose();
+            if (Proxy != null)
+            {
+                SocksBridge Bridge = Proxy;
+
+                browser.Disconnected += (s, e) => Bridge.Dispose();
+
+                // The bridge answers 407 without its secret; every page (and popup) must supply it.
+                await AuthenticateToBridge(page);
+                browser.TargetCreated += async (s, e) => { try { if (e.Target.Type == TargetType.Page && await e.Target.PageAsync() is Page NewPage) await AuthenticateToBridge(NewPage); } catch { } };
+            }
 
             await page.SetUserAgentAsync("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36");
 
@@ -176,6 +136,70 @@ namespace RBX_Alt_Manager.Classes
                 foreach (var script in Config.PostNavigateScripts)
                     await page.EvaluateExpressionAsync(script);
         }
+
+        /// <summary>
+        /// Picks this browser's proxy (see <see cref="ProxySelection.Decide"/>), checks it, and starts its bridge in <see cref="Proxy"/>.
+        /// Returns false, after telling the user why, when the launch must be aborted: a configured proxy is invalid,
+        /// down or refuses the login, or every pool proxy tried failed. Only "nothing configured" opens a direct browser.
+        /// </summary>
+        private async Task<bool> SelectProxy()
+        {
+            int Timeout = Math.Max(AccountManager.ProxyTimeoutMs, 1000);
+            int Limit = AccountManager.General.Exists("ProxyTestLimit") ? AccountManager.General.Get<int>("ProxyTestLimit") : 10;
+            bool UsePool = AccountManager.General.Get<bool>("UseProxies");
+
+            ProxyDecision Decision = ProxySelection.Decide(
+                TargetAccount?.GetField(ProxyFieldName),
+                ProxiedClients.DefaultProxy,
+                UsePool,
+                UsePool && File.Exists(AccountManager.ProxiesPath) ? File.ReadAllLines(AccountManager.ProxiesPath) : null,
+                Limit,
+                new Random(),
+                UsePool ? ProxySelection.CountAssignments((AccountManager.AccountsList ?? new List<Account>()).Select(A => A.GetField(ProxyFieldName))) : null);
+
+            string Who = TargetAccount != null ? $" for {TargetAccount.Username}" : string.Empty;
+
+            if (Decision.Route == ProxyRoute.Direct) return true;
+
+            if (Decision.Route == ProxyRoute.Blocked)
+            {
+                MessageBox.Show($"The browser was not opened{Who}.\n\n{Decision.Reason}", "Proxy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            string LastError = null;
+
+            foreach (ProxyEntry Candidate in Decision.Candidates)
+            {
+                ProxyHealth.Result Health = await ProxyHealth.CheckAsync(Candidate, TimeoutMs: Timeout);
+
+                if (!Health.Ok)
+                {
+                    LastError = Health.Error;
+                    Program.Logger.Warn($"Proxy {Candidate} failed its check{Who}: {Health.Error}");
+                    continue;
+                }
+
+                Proxy = new SocksBridge(Candidate);
+                ActiveProxy = Candidate;
+                ActiveProxyFromPool = Decision.FromPool;
+                Program.Logger.Info($"Using proxy {Candidate}{Who} ({Health})");
+
+                // A pool pick sticks to the account from now on, so it always appears from one IP.
+                if (Decision.FromPool && TargetAccount != null && string.IsNullOrWhiteSpace(TargetAccount.GetField(ProxyFieldName)))
+                    TargetAccount.SetField(ProxyFieldName, Candidate.CanonicalUrl);
+
+                return true;
+            }
+
+            string What = Decision.FromPool ? $"None of the {Decision.Candidates.Count} pool proxies tried{Who} worked (last error: {LastError})" : $"The proxy{Who} ({Decision.Entry}) failed: {LastError}";
+
+            MessageBox.Show($"{What}.\n\nThe browser was not opened, so nothing went out on your own connection.", "Proxy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        /// <summary>Lets a page answer the bridge's 407 with its secret (Chromium cannot take proxy credentials on the command line).</summary>
+        private Task AuthenticateToBridge(Page Target) => Proxy == null ? Task.CompletedTask : Target.AuthenticateAsync(new Credentials { Username = SocksBridge.BridgeUser, Password = Proxy.Secret });
 
         public async Task Login(string Username = "", string Password = "", string[] Arguments = null) => await LaunchBrowser("https://roblox.com/login", Arguments: Arguments, PostNavigation: async (page) => await LoginTask(page, Username, Password));
 
@@ -326,7 +350,11 @@ namespace RBX_Alt_Manager.Classes
             else
             {
                 await page.WaitForNavigationAsync();
-                AccountManager.AddAccount(SecurityToken.Value, Password, await page.EvaluateFunctionAsync<string>("() => { return fetch('/my/account/json').then(x=>x.text()); }"));
+                Account Added = AccountManager.AddAccount(SecurityToken.Value, Password, await page.EvaluateFunctionAsync<string>("() => { return fetch('/my/account/json').then(x=>x.text()); }"));
+
+                // Keep the new account on the pool proxy it signed in through, so it always appears from one IP.
+                if (Added != null && ActiveProxy != null && ActiveProxyFromPool && string.IsNullOrWhiteSpace(Added.GetField(ProxyFieldName)))
+                    Added.SetField(ProxyFieldName, ActiveProxy.CanonicalUrl);
             }
 
             Password = null;

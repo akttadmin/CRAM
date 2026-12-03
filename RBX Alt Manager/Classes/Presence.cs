@@ -25,7 +25,7 @@ namespace RBX_Alt_Manager.Classes
             if (!Utilities.IsConnectedToInternet()) return;
 
             List<Account> Updated = new List<Account>();
-            var Response = await PresenceClient.PostAsync(new RestRequest("v1/presence/users", Method.Post).AddJsonBody(new { userIds = UserIds }));
+            var Response = await ProxiedClients.Anonymous(PresenceClient).PostAsync(new RestRequest("v1/presence/users", Method.Post).AddJsonBody(new { userIds = UserIds }));
 
             if (Response.IsSuccessful && JsonConvert.DeserializeObject(Response.Content) is JObject Data && Data.ContainsKey("userPresences"))
             {
@@ -46,7 +46,7 @@ namespace RBX_Alt_Manager.Classes
             if (!Utilities.IsConnectedToInternet()) return null;
 
             var Dict = new Dictionary<long, UserPresence>();
-            var Response = await PresenceClient.PostAsync(new RestRequest("v1/presence/users", Method.Post).AddJsonBody(new { userIds = UserIds }));
+            var Response = await ProxiedClients.Anonymous(PresenceClient).PostAsync(new RestRequest("v1/presence/users", Method.Post).AddJsonBody(new { userIds = UserIds }));
 
             if (Response.IsSuccessful && JsonConvert.DeserializeObject(Response.Content) is JObject Data && Data.ContainsKey("userPresences"))
             {

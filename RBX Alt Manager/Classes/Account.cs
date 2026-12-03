@@ -92,7 +92,7 @@ namespace RBX_Alt_Manager
         {
             SecurityToken = Cookie;
             
-            AccountJSON ??= AccountManager.MainClient.Execute(MakeRequest("my/account/json", Method.Get)).Content;
+            AccountJSON ??= Http(AccountManager.MainClient).Execute(MakeRequest("my/account/json", Method.Get)).Content;
 
             if (!string.IsNullOrEmpty(AccountJSON) && Utilities.TryParseJson(AccountJSON, out AccountJson Data))
             {
@@ -117,7 +117,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = MakeRequest("/v1/authentication-ticket/", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
 
-            RestResponse response = AccountManager.AuthClient.Execute(request);
+            RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 
             Parameter TicketHeader = response.Headers.FirstOrDefault(x => x.Name == "rbx-authentication-ticket");
 
@@ -135,7 +135,7 @@ namespace RBX_Alt_Manager
         {
             RestRequest request = MakeRequest("v1/authentication-ticket/", Method.Post).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
 
-            RestResponse response = AccountManager.AuthClient.Execute(request);
+            RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 
             if (response.StatusCode != HttpStatusCode.Forbidden)
             {
@@ -177,7 +177,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = MakeRequest("v1/account/pin/", Method.Get).AddHeader("Referer", "https://www.roblox.com/");
 
-            RestResponse response = AccountManager.AuthClient.Execute(request);
+            RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK)
             {
@@ -204,7 +204,7 @@ namespace RBX_Alt_Manager
                 .AddHeader("Content-Type", "application/x-www-form-urlencoded")
                 .AddParameter("pin", Pin);
 
-            RestResponse response = AccountManager.AuthClient.Execute(request);
+            RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK)
             {
@@ -228,7 +228,7 @@ namespace RBX_Alt_Manager
         {
             RestRequest DataRequest = MakeRequest("v1/email", Method.Get);
 
-            RestResponse response = await AccountManager.AccountClient.ExecuteAsync(DataRequest);
+            RestResponse response = await Http(AccountManager.AccountClient).ExecuteAsync(DataRequest);
 
             return response.Content;
         }
@@ -237,7 +237,7 @@ namespace RBX_Alt_Manager
         {
             RestRequest DataRequest = MakeRequest("mobileapi/userinfo", Method.Get);
 
-            RestResponse response = await AccountManager.MainClient.ExecuteAsync(DataRequest);
+            RestResponse response = await Http(AccountManager.MainClient).ExecuteAsync(DataRequest);
 
             if (response.StatusCode == HttpStatusCode.OK && Utilities.TryParseJson(response.Content, out JToken Data))
                 return Data;
@@ -249,7 +249,7 @@ namespace RBX_Alt_Manager
         {
             RestRequest DataRequest = MakeRequest($"v1/users/{UserID}", Method.Get);
 
-            RestResponse response = await AccountManager.UsersClient.ExecuteAsync(DataRequest);
+            RestResponse response = await Http(AccountManager.UsersClient).ExecuteAsync(DataRequest);
 
             if (response.StatusCode == HttpStatusCode.OK && Utilities.TryParseJson(response.Content, out JToken Data))
                 return Data;
@@ -288,7 +288,7 @@ namespace RBX_Alt_Manager
                     break;
             }
 
-            RestResponse response = AccountManager.MainClient.Execute(request);
+            RestResponse response = Http(AccountManager.MainClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK) return true;
 
@@ -307,7 +307,7 @@ namespace RBX_Alt_Manager
                 .AddParameter("currentPassword", Current)
                 .AddParameter("newPassword", New);
 
-            RestResponse response = AccountManager.AuthClient.Execute(request);
+            RestResponse response = Http(AccountManager.AuthClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK)
             {
@@ -345,7 +345,7 @@ namespace RBX_Alt_Manager
                 .AddParameter("password", Password)
                 .AddParameter("emailAddress", NewEmail);
 
-            RestResponse response = AccountManager.AccountClient.Execute(request);
+            RestResponse response = Http(AccountManager.AccountClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK)
             {
@@ -369,7 +369,7 @@ namespace RBX_Alt_Manager
                 .AddHeader("X-CSRF-TOKEN", Token)
                 .AddHeader("Content-Type", "application/x-www-form-urlencoded");
 
-            RestResponse response = AccountManager.MainClient.Execute(request);
+            RestResponse response = Http(AccountManager.MainClient).Execute(request);
 
             if (response.IsSuccessful && response.StatusCode == HttpStatusCode.OK)
             {
@@ -420,7 +420,7 @@ namespace RBX_Alt_Manager
 
             RestRequest blockReq = MakeRequest($"v1/users/{UserID}/{(Unblock ? "unblock" : "block")}", Method.Post).AddHeader("X-CSRF-TOKEN", Token);
 
-            RestResponse blockRes = AccountManager.AccountClient.Execute(blockReq);
+            RestResponse blockRes = Http(AccountManager.AccountClient).Execute(blockReq);
 
             Program.Logger.Info($"Block Response for {UserID} | Unblocking: {Unblock}: [{blockRes.StatusCode}] {blockRes.Content}");
 
@@ -479,7 +479,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = MakeRequest($"v1/users/get-detailed-blocked-users", Method.Get);
 
-            RestResponse response = AccountManager.AccountClient.Execute(request);
+            RestResponse response = Http(AccountManager.AccountClient).Execute(request);
 
             if (Context != null) Context.Response.StatusCode = (int)response.StatusCode;
 
@@ -553,7 +553,7 @@ namespace RBX_Alt_Manager
                 {
                     RestRequest request = MakeRequest(string.Format("/games/{0}?privateServerLinkCode={1}", PlaceID, LinkCode), Method.Get).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
 
-                    RestResponse response = await AccountManager.MainClient.ExecuteAsync(request);
+                    RestResponse response = await Http(AccountManager.MainClient).ExecuteAsync(request);
 
                     if (response.StatusCode == HttpStatusCode.OK)
                     {
@@ -567,7 +567,7 @@ namespace RBX_Alt_Manager
                     {
                         request = MakeRequest(string.Format("/games/{0}?privateServerLinkCode={1}", PlaceID, LinkCode), Method.Get).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/games/4924922222/Brookhaven-RP");
 
-                        RestResponse result = await AccountManager.Web13Client.ExecuteAsync(request);
+                        RestResponse result = await Http(AccountManager.Web13Client).ExecuteAsync(request);
 
                         if (result.StatusCode == HttpStatusCode.OK)
                         {
@@ -584,7 +584,7 @@ namespace RBX_Alt_Manager
                 {
                     var request = MakeRequest("/account/settings/private-server-invite-privacy").AddHeader("X-CSRF-TOKEN", Token).AddHeader("Referer", "https://www.roblox.com/my/account");
 
-                    RestResponse result = await AccountManager.MainClient.ExecuteAsync(request);
+                    RestResponse result = await Http(AccountManager.MainClient).ExecuteAsync(request);
 
                     if (result.IsSuccessful && !result.Content.Contains("\"AllUsers\""))
                     {
@@ -602,7 +602,7 @@ namespace RBX_Alt_Manager
 
                                 setRequest.AddParameter("PrivateServerInvitePrivacy", "AllUsers");
 
-                                AccountManager.MainClient.Execute(setRequest);
+                                Http(AccountManager.MainClient).Execute(setRequest);
                             }
                         });
                     }
@@ -727,7 +727,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = MakeRequest("v1/join-game-instance", Method.Post).AddHeader("Content-Type", "application/json").AddJsonBody(new { gameId = JobID, placeId = PlaceID });
 
-            RestResponse response = AccountManager.GameJoinClient.Execute(request);
+            RestResponse response = Http(AccountManager.GameJoinClient).Execute(request);
 
             if (response.StatusCode == HttpStatusCode.OK)
             {
@@ -745,7 +745,7 @@ namespace RBX_Alt_Manager
 
             RestRequest friendRequest = MakeRequest($"/v1/users/{UserId}/request-friendship", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddHeader("Content-Type", "application/json");
 
-            RestResponse friendResponse = AccountManager.FriendsClient.Execute(friendRequest);
+            RestResponse friendResponse = Http(AccountManager.FriendsClient).Execute(friendRequest);
 
             return friendResponse.IsSuccessful && friendResponse.StatusCode == HttpStatusCode.OK;
         }
@@ -756,7 +756,7 @@ namespace RBX_Alt_Manager
 
             RestRequest dpRequest = MakeRequest($"/v1/users/{UserID}/display-names", Method.Patch).AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(new { newDisplayName = DisplayName });
 
-            RestResponse dpResponse = AccountManager.UsersClient.Execute(dpRequest);
+            RestResponse dpResponse = Http(AccountManager.UsersClient).Execute(dpRequest);
 
             if (dpResponse.StatusCode != HttpStatusCode.OK)
                 throw new Exception(JObject.Parse(dpResponse.Content)?["errors"]?[0]?["message"].Value<string>() ?? $"Something went wrong\n{dpResponse.StatusCode}: {dpResponse.Content}");
@@ -775,7 +775,7 @@ namespace RBX_Alt_Manager
             {
                 request = MakeRequest("v1/avatar/set-player-avatar-type", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(new { playerAvatarType = Avatar["playerAvatarType"].Value<string>() });
 
-                AccountManager.AvatarClient.Execute(request);
+                Http(AccountManager.AvatarClient).Execute(request);
             }
 
             JToken ScaleObject = Avatar.ContainsKey("scales") ? Avatar["scales"] : (Avatar.ContainsKey("scale") ? Avatar["scale"] : null);
@@ -784,21 +784,21 @@ namespace RBX_Alt_Manager
             {
                 request = MakeRequest("v1/avatar/set-scales", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(ScaleObject.ToString());
 
-                AccountManager.AvatarClient.Execute(request);
+                Http(AccountManager.AvatarClient).Execute(request);
             }
 
             if (Avatar.ContainsKey("bodyColors"))
             {
                 request = MakeRequest("v1/avatar/set-body-colors", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(Avatar["bodyColors"].ToString());
 
-                AccountManager.AvatarClient.Execute(request);
+                Http(AccountManager.AvatarClient).Execute(request);
             }
 
             if (Avatar.ContainsKey("assets"))
             {
                 request = MakeRequest("v2/avatar/set-wearing-assets", Method.Post).AddHeader("X-CSRF-TOKEN", Token).AddJsonBody($"{{\"assets\":{Avatar["assets"]}}}");
 
-                RestResponse Response = AccountManager.AvatarClient.Execute(request);
+                RestResponse Response = Http(AccountManager.AvatarClient).Execute(request);
 
                 if (Response.IsSuccessful)
                 {
@@ -815,7 +815,7 @@ namespace RBX_Alt_Manager
             if (string.IsNullOrEmpty(Code) || Code.Length != 6) return false;
             if (!GetCSRFToken(out string Token)) return false;
 
-            using var API = new RestClient("https://apis.roblox.com/");
+            var API = Http(AccountManager.ApisClient);
             var Response = await API.PostAsync(MakeRequest("auth-token-service/v1/login/enterCode").AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(new { code = Code }));
 
             if (Response.IsSuccessful && Response.Content.TryParseJson(out dynamic Info))
@@ -823,6 +823,19 @@ namespace RBX_Alt_Manager
                     return (await API.PostAsync(MakeRequest("auth-token-service/v1/login/validateCode").AddHeader("X-CSRF-TOKEN", Token).AddJsonBody(new { code = Code }))).IsSuccessful;
 
             return false;
+        }
+
+        /// <summary>The client to send this account's requests with: its proxy route (pinned, default or pool), or the shared client when none is configured.</summary>
+        public RestClient Http(RestClient Shared) => ProxiedClients.For(this, Shared);
+
+        /// <summary>A copy of <see cref="Fields"/> safe to show or export: the proxy field shows host:port only, never its login.</summary>
+        public Dictionary<string, string> FieldsForDisplay()
+        {
+            var Copy = new Dictionary<string, string>(Fields);
+
+            if (Copy.TryGetValue(AccountBrowser.ProxyFieldName, out string Proxy)) Copy[AccountBrowser.ProxyFieldName] = ProxyEntry.Redact(Proxy);
+
+            return Copy;
         }
 
         public string GetField(string Name) => Fields.ContainsKey(Name) ? Fields[Name] : string.Empty;

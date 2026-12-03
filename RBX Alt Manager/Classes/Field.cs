@@ -18,10 +18,19 @@ namespace RBX_Alt_Manager.Classes
             FieldValue = Value;
         }
 
+        /// <summary>The proxy field is shown redacted (host:port), so it must not be saved back from here; use the Proxy menu.</summary>
+        private bool IsProxyField => FieldName == AccountBrowser.ProxyFieldName;
+
         private void Field_Load(object sender, EventArgs e)
         {
             FieldBox.Text = FieldName;
             ValueBox.Text = FieldValue;
+
+            if (IsProxyField)
+            {
+                FieldBox.ReadOnly = true;
+                ValueBox.ReadOnly = true;
+            }
         }
 
         private void Delete_Click(object sender, EventArgs e)
@@ -37,6 +46,12 @@ namespace RBX_Alt_Manager.Classes
 
             if (e.KeyChar == 13)
             {
+                if (IsProxyField)
+                {
+                    MessageBox.Show("Change this account's proxy from the Proxy menu (right-click the account).", "Account Fields", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
                 if (FieldBox.Text != FieldName)
                 {
                     account.RemoveField(FieldName);

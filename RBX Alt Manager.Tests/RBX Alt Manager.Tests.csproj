@@ -54,6 +54,9 @@
     <Compile Include="ProxyWireTests.cs" />
     <Compile Include="ProxyHealthTests.cs" />
     <Compile Include="ProxySelectionTests.cs" />
+    <Compile Include="ProxiedClientsTests.cs" />
+    <Compile Include="SecretSettingTests.cs" />
+    <Compile Include="ArchitectureTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

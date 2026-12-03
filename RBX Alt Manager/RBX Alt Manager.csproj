@@ -363,9 +363,6 @@
     <Reference Include="websocket-sharp, Version=1.0.1.0, Culture=neutral, PublicKeyToken=5660b08a1845a91e, processorArchitecture=MSIL">
       <HintPath>..\packages\WebSocketSharp-netstandard.1.0.1\lib\net45\websocket-sharp.dll</HintPath>
     </Reference>
-    <Reference Include="Yove.Proxy, Version=1.1.1.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>..\packages\Yove.Proxy.1.1.1\lib\netstandard2.0\Yove.Proxy.dll</HintPath>
-    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Classes\Account.cs" />
@@ -383,6 +380,8 @@
     <Compile Include="Classes\ProxyEntry.cs" />
     <Compile Include="Classes\ProxyHealth.cs" />
     <Compile Include="Classes\ProxySelection.cs" />
+    <Compile Include="Classes\ProxiedClients.cs" />
+    <Compile Include="Classes\SecretSetting.cs" />
     <Compile Include="Classes\SocksBridge.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
@@ -461,6 +460,10 @@
       <DependentUpon>AccountFields.cs</DependentUpon>
     </Compile>
     <Compile Include="AccountManager.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="AccountManager.Proxy.cs">
+      <DependentUpon>AccountManager.cs</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="AccountManager.Designer.cs">

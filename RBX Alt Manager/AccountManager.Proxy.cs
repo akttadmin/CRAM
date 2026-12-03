@@ -1,0 +1,163 @@
+using RBX_Alt_Manager.Classes;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace RBX_Alt_Manager
+{
+    /// <summary>Proxy setup and the account context-menu entries for assigning, testing and clearing proxies.</summary>
+    public partial class AccountManager
+    {
+        private const string DefaultProxySetting = "DefaultProxy";
+
+        internal static string ProxiesPath => Path.Combine(Environment.CurrentDirectory, "proxies.txt");
+
+        internal static int ProxyTimeoutMs => General.Exists("ProxyTimeout") ? General.Get<int>("ProxyTimeout") : 3000;
+
+        private void SetupProxies()
+        {
+            ProxiedClients.UsePool = () => General.Get<bool>("UseProxies");
+            ProxiedClients.PoolLines = () => File.Exists(ProxiesPath) ? File.ReadAllLines(ProxiesPath) : null;
+            ProxiedClients.Accounts = () => AccountsList?.ToList() ?? new List<Account>();
+            ProxiedClients.Pin = (Account, Url) => Account.SetField(AccountBrowser.ProxyFieldName, Url);
+
+            string Stored = General.Exists(DefaultProxySetting) ? General.Get<string>(DefaultProxySetting) : null;
+
+            ProxiedClients.DefaultProxy = SecretSetting.Unprotect(Stored);
+
+            if (!string.IsNullOrEmpty(Stored) && !SecretSetting.IsProtected(Stored)) SaveDefaultProxy(); // migrate a plaintext value
+
+            var ProxyMenu = new ToolStripMenuItem("Proxy");
+
+            ProxyMenu.DropDownItems.Add("Set Proxy...", null, SetProxy_Click);
+            ProxyMenu.DropDownItems.Add("Test Proxy", null, TestProxy_Click);
+            ProxyMenu.DropDownItems.Add("Clear Proxy", null, ClearProxy_Click);
+            ProxyMenu.DropDownItems.Add(new ToolStripSeparator());
+            ProxyMenu.DropDownItems.Add("Default Proxy (all other traffic)...", null, DefaultProxy_Click);
+
+            int Index = AccountsStrip.Items.IndexOf(viewFieldsToolStripMenuItem);
+
+            AccountsStrip.Items.Insert(Index >= 0 ? Index + 1 : AccountsStrip.Items.Count, ProxyMenu);
+        }
+
+        /// <summary>Persists the default proxy DPAPI-encrypted (it may contain a password).</summary>
+        private static void SaveDefaultProxy()
+        {
+            if (ProxiedClients.DefaultProxy == null) General.RemoveProperty(DefaultProxySetting);
+            else General.Set(DefaultProxySetting, SecretSetting.Protect(ProxiedClients.DefaultProxy));
+
+            IniSettings.Save("RAMSettings.ini");
+        }
+
+        private void DefaultProxy_Click(object sender, EventArgs e)
+        {
+            string Current = ProxiedClients.DefaultProxy != null ? ProxyEntry.Redact(ProxiedClients.DefaultProxy) : "none";
+            string Input = ShowDialog($"Proxy for traffic not covered by an account's own proxy\n(game lists, thumbnails, accounts without a proxy).\nCurrent: {Current}\nBlank = none.", "Default Proxy");
+
+            if (Input == "/UC") return; // cancelled
+
+            ProxyEntry Entry = null;
+
+            if (!string.IsNullOrWhiteSpace(Input) && !ProxyEntry.TryParse(Input, out Entry, out string Error))
+            {
+                MessageBox.Show($"That proxy could not be read: {Error}.\n\nExample: socks5://user:pass@1.2.3.4:1080", "Default Proxy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            ProxiedClients.DefaultProxy = Entry?.CanonicalUrl;
+
+            SaveDefaultProxy();
+            ProxiedClients.Prune();
+        }
+
+        private List<Account> ProxyTargets() => SelectedAccounts != null && SelectedAccounts.Count > 0
+            ? SelectedAccounts.ToList()
+            : (SelectedAccount != null ? new List<Account> { SelectedAccount } : new List<Account>());
+
+        /// <summary>
+        /// One proxy per line. With several accounts selected they are assigned in order, cycling when there are
+        /// fewer proxies than accounts (P1, P2, P3, P1, ...). One bad line rejects the paste and names the line.
+        /// Takes effect on each account's next request or browser launch.
+        /// </summary>
+        private void SetProxy_Click(object sender, EventArgs e)
+        {
+            List<Account> Targets = ProxyTargets();
+
+            if (Targets.Count == 0) return;
+
+            string Who = Targets.Count == 1 ? Targets[0].Username : $"{Targets.Count} accounts";
+            string Input = ShowDialog($"Proxies for {Who}, one per line (assigned in order, cycling).\ne.g. socks5://user:pass@1.2.3.4:1080 or 1.2.3.4:1080:user:pass", "Set Proxy", string.Empty, true);
+
+            if (Input == "/UC") return; // cancelled
+
+            if (!ProxyList.TryParse(Input.Split('\n'), out List<ProxyEntry> Entries, out string Error))
+            {
+                MessageBox.Show($"Nothing was changed: {Error}.\n\nAccepted forms:\n  socks5://host:port\n  socks5://user:pass@host:port\n  socks5://host:port@user:pass\n  host:port:user:pass\n  socks5://[2001:db8::1]:1080", "Set Proxy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (Entries.Count == 0) { ClearProxy_Click(sender, e); return; }
+
+            List<ProxyEntry> Assigned = ProxyList.RoundRobin(Entries, Targets.Count);
+
+            for (int i = 0; i < Targets.Count; i++)
+                Targets[i].Fields[AccountBrowser.ProxyFieldName] = Assigned[i].CanonicalUrl;
+
+            SaveAccounts();
+            Program.Logger.Info($"Assigned {Entries.Count} proxy(s) to {Targets.Count} account(s): {string.Join(", ", Assigned.Distinct())}");
+            ProxiedClients.Prune();
+        }
+
+        private void ClearProxy_Click(object sender, EventArgs e)
+        {
+            List<Account> Targets = ProxyTargets().Where(A => !string.IsNullOrEmpty(A.GetField(AccountBrowser.ProxyFieldName))).ToList();
+
+            if (Targets.Count == 0) return;
+
+            string Then = ProxiedClients.DefaultProxy != null ? "the default proxy"
+                : General.Get<bool>("UseProxies") ? "a new pick from proxies.txt"
+                : "your normal connection";
+
+            if (MessageBox.Show($"Remove the proxy from {Targets.Count} account(s)? Their traffic will use {Then}.", "Clear Proxy", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            foreach (Account Account in Targets)
+                Account.Fields.Remove(AccountBrowser.ProxyFieldName);
+
+            SaveAccounts();
+            ProxiedClients.Prune();
+        }
+
+        private async void TestProxy_Click(object sender, EventArgs e)
+        {
+            List<Account> Targets = ProxyTargets();
+
+            if (Targets.Count == 0) return;
+
+            var Results = await Task.WhenAll(Targets.Select(TestAccountProxy));
+
+            MessageBox.Show(string.Join("\n", Results), "Test Proxy", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        /// <summary>Reports the account's route, the tunnel latency or the exact failure, and the exit IP.</summary>
+        private static async Task<string> TestAccountProxy(Account Account)
+        {
+            ProxyDecision Route = ProxiedClients.Decide(Account);
+
+            if (Route.Route == ProxyRoute.Direct) return $"{Account.Username}: no proxy (direct connection)";
+            if (Route.Route == ProxyRoute.Blocked) return $"{Account.Username}: BLOCKED - {Route.Reason}";
+
+            string Source = !string.IsNullOrWhiteSpace(Account.GetField(AccountBrowser.ProxyFieldName)) ? string.Empty : Route.FromPool ? " [next pool pick]" : " [default proxy]";
+            ProxyHealth.Result Health = await ProxyHealth.CheckAsync(Route.Entry, TimeoutMs: Math.Max(ProxyTimeoutMs, 5000));
+
+            if (!Health.Ok) return $"{Account.Username}: {Route.Entry}{Source} - FAILED: {Health.Error}";
+
+            string Ip = await ProxyHealth.GetExitIpAsync(Route.Entry, Math.Max(ProxyTimeoutMs, 5000));
+
+            return $"{Account.Username}: {Route.Entry}{Source} - {Health}{(Ip != null ? $", exit IP {Ip}" : ", exit IP unknown")}";
+        }
+    }
+}

@@ -233,7 +233,7 @@ namespace RBX_Alt_Manager
                 while (publicInfo.nextPageCursor != null && Busy)
                 {
                     RestRequest request = new RestRequest("v1/games/" + PlaceId + "/servers/public?sortOrder=Asc&limit=100" + (publicInfo.nextPageCursor == "_" ? "" : "&cursor=" + publicInfo.nextPageCursor), Method.Get);
-                    response = await GamesClient.ExecuteAsync(request);
+                    response = await ProxiedClients.Anonymous(GamesClient).ExecuteAsync(request);
 
                     if (response.StatusCode == HttpStatusCode.OK && Busy)
                     {
@@ -259,7 +259,7 @@ namespace RBX_Alt_Manager
                     while (vipInfo.nextPageCursor != null)
                     {
                         RestRequest request = AccountManager.SelectedAccount.MakeRequest("v1/games/" + PlaceId + "/servers/VIP?sortOrder=Asc&limit=25" + (vipInfo.nextPageCursor == "_" ? "" : "&cursor=" + vipInfo.nextPageCursor), Method.Get).AddHeader("Accept", "application/json");
-                        response = GamesClient.Execute(request);
+                        response = AccountManager.SelectedAccount.Http(GamesClient).Execute(request);
 
                         if (response.StatusCode == HttpStatusCode.OK)
                         {
@@ -321,7 +321,7 @@ namespace RBX_Alt_Manager
 
             RestRequest avrequest = new RestRequest($"v1/users/avatar-headshot?size=48x48&format=png&userIds={UserID}", Method.Get);
 
-            RestResponse avresponse = ThumbClient.Execute(avrequest);
+            RestResponse avresponse = ProxiedClients.Anonymous(ThumbClient).Execute(avrequest);
 
             if (avresponse.StatusCode != HttpStatusCode.OK)
             {
@@ -351,7 +351,7 @@ namespace RBX_Alt_Manager
                 {
                     RestRequest request = new RestRequest("v1/games/" + PlaceId + "/servers/public?limit=100" + (publicInfo.nextPageCursor == "_" ? "" : "&cursor=" + publicInfo.nextPageCursor), Method.Get);
 
-                    RestResponse response = await GamesClient.ExecuteAsync(request);
+                    RestResponse response = await ProxiedClients.Anonymous(GamesClient).ExecuteAsync(request);
 
                     if (response.StatusCode == HttpStatusCode.OK && Busy)
                     {
@@ -365,7 +365,7 @@ namespace RBX_Alt_Manager
 
                             batchRequest.AddJsonBody(server.playerTokens.ConvertAll(s => new TokenRequest(s)));
 
-                            RestResponse batchResponse = await ThumbClient.ExecuteAsync(batchRequest);
+                            RestResponse batchResponse = await ProxiedClients.Anonymous(ThumbClient).ExecuteAsync(batchRequest);
 
                             TokenAvatarRoot avatars = JsonConvert.DeserializeObject<TokenAvatarRoot>(batchResponse.Content);
 
@@ -402,9 +402,9 @@ namespace RBX_Alt_Manager
             RestResponse Response = null;
 
             if (NoTerm)
-                Response = await GamesClient.ExecuteAsync(new RestRequest(string.Format("v1/games/list?model.startRows={0}&model.maxRows=50", Page * 50), Method.Get));
+                Response = await ProxiedClients.Anonymous(GamesClient).ExecuteAsync(new RestRequest(string.Format("v1/games/list?model.startRows={0}&model.maxRows=50", Page * 50), Method.Get));
             else
-                Response = await AccountManager.MainClient.ExecuteAsync(new RestRequest($"games/list-json?keyword={Term.Text}&startRows={Page * 40}&maxRows=40", Method.Get));
+                Response = await ProxiedClients.Anonymous(AccountManager.MainClient).ExecuteAsync(new RestRequest($"games/list-json?keyword={Term.Text}&startRows={Page * 40}&maxRows=40", Method.Get));
 
             lock (RLLock)
             {
@@ -599,7 +599,7 @@ namespace RBX_Alt_Manager
 
             RestRequest request = new RestRequest($"v2/assets/{PlaceId}/details", Method.Get);
             request.AddHeader("Accept", "application/json");
-            RestResponse response = await AccountManager.EconClient.ExecuteAsync(request);
+            RestResponse response = await ProxiedClients.Anonymous(AccountManager.EconClient).ExecuteAsync(request);
 
             Logger.Info($"MarketResponse for {PlaceId}: [{response.StatusCode}] {response.Content}");
 
@@ -659,7 +659,7 @@ namespace RBX_Alt_Manager
                 if (long.TryParse(AccountManager.Instance.PlaceID.Text, out long PlaceId))
                     IsUniversePlace = PlaceId != CurrentPlaceID;
 
-                if (IsUniversePlace) await AccountManager.GameJoinClient.ExecuteAsync(acc.MakeRequest("v1/join-game", Method.Post).AddHeader("Content-Type", "application/json").AddJsonBody(new { placeId = PlaceId }));
+                if (IsUniversePlace) await acc.Http(AccountManager.GameJoinClient).ExecuteAsync(acc.MakeRequest("v1/join-game", Method.Post).AddHeader("Content-Type", "application/json").AddJsonBody(new { placeId = PlaceId }));
 
                 foreach (ServerData server in Servers)
                 {
@@ -704,7 +704,7 @@ namespace RBX_Alt_Manager
                     else
                         request.AddJsonBody(new { gameId = server.id, placeId = CurrentPlaceID });
 
-                    RestResponse response = await AccountManager.GameJoinClient.ExecuteAsync(request);
+                    RestResponse response = await acc.Http(AccountManager.GameJoinClient).ExecuteAsync(request);
 
                     if (response.StatusCode == HttpStatusCode.OK)
                     {
@@ -780,7 +780,7 @@ namespace RBX_Alt_Manager
 
             RestRequest DetailsReq = acc.MakeRequest($"v1/games/multiget-place-details?placeIds={PlaceIDUniTB.Text}");
 
-            RestResponse DetailsResp = GamesClient.Execute(DetailsReq);
+            RestResponse DetailsResp = acc.Http(GamesClient).Execute(DetailsReq);
 
             if (DetailsResp.IsSuccessful)
             {
@@ -815,7 +815,7 @@ namespace RBX_Alt_Manager
         {
             RestRequest DetailsReq = new RestRequest($"v1/universes/{UniverseIDTB.Text}/places?sortOrder=Asc&limit=100&cursor={Cursor}");
 
-            RestResponse DetailsResp = await DevelopClient.ExecuteAsync(DetailsReq);
+            RestResponse DetailsResp = await ProxiedClients.Anonymous(DevelopClient).ExecuteAsync(DetailsReq);
 
             if (DetailsResp.IsSuccessful)
             {
@@ -925,7 +925,7 @@ namespace RBX_Alt_Manager
 
             RestRequest OutfitsRequest = new RestRequest($"v1/users/{UserId}/outfits?page=1&itemsPerPage=50"); // hoping the outfit limit is 50 so i dont have to go through multiple pages in the future
 
-            RestResponse DetailsResp = await AccountManager.AvatarClient.ExecuteAsync(OutfitsRequest);
+            RestResponse DetailsResp = await ProxiedClients.Anonymous(AccountManager.AvatarClient).ExecuteAsync(OutfitsRequest);
 
             if (DetailsResp.IsSuccessful)
             {
