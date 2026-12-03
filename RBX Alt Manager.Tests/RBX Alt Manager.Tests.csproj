@@ -81,6 +81,9 @@
     <Compile Include="RedirectCoreTests.cs" />
     <Compile Include="GameRelayTests.cs" />
     <Compile Include="WinDivertFilesTests.cs" />
+    <Compile Include="ProcessRoutesTests.cs" />
+    <Compile Include="GameRedirectorLiveTests.cs" />
+    <Compile Include="WinDivertAddressTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

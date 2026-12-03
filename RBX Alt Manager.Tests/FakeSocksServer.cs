@@ -113,11 +113,12 @@ namespace RBX_Alt_Manager.Tests
             if (Req[1] == 3) { await ServeUdpAssociate(S); return; }
 
             // Relay only to loopback, so tests never reach the internet.
-            if (RelayToLoopback && (Host == "127.0.0.1" || Host == "localhost"))
+            if (RedirectAllTo != null || RelayToLoopback && (Host == "127.0.0.1" || Host == "localhost"))
             {
                 using (var Target = new TcpClient())
                 {
-                    await Target.ConnectAsync(IPAddress.Loopback, Port);
+                    if (RedirectAllTo != null) await Target.ConnectAsync(RedirectAllTo.Address, RedirectAllTo.Port);
+                    else await Target.ConnectAsync(IPAddress.Loopback, Port);
                     await Write(S, 5, 0, 0, 1, 0, 0, 0, 0, 0, 0);
 
                     var T = Target.GetStream();
@@ -132,6 +133,12 @@ namespace RBX_Alt_Manager.Tests
 
         /// <summary>When true, CONNECTs to 127.0.0.1/localhost are really relayed (everything else is still refused).</summary>
         public bool RelayToLoopback;
+
+        /// <summary>
+        /// When set, every CONNECT and every UDP datagram goes to this (loopback) endpoint whatever the requested target,
+        /// and UDP replies are labelled as coming from the requested target. Lets tests use real-looking addresses offline.
+        /// </summary>
+        public IPEndPoint RedirectAllTo;
 
         /// <summary>When true, UDP ASSOCIATE is served with a loopback relay (only loopback targets); otherwise it gets REP 07, like a TCP-only proxy.</summary>
         public bool Udp;
@@ -153,7 +160,7 @@ namespace RBX_Alt_Manager.Tests
 
                 await Write(S, 5, 0, 0, 1, A, 0, 0, D, (byte)(RelayPort >> 8), (byte)RelayPort);
 
-                IPEndPoint Client = null;
+                IPEndPoint Client = null, LastTarget = null;
 
                 Task Pump = Task.Run(async () =>
                 {
@@ -175,16 +182,19 @@ namespace RBX_Alt_Manager.Tests
 
                             UdpSeen.Enqueue($"{Target}|{Encoding.ASCII.GetString(Data)}");
 
-                            if (IPAddress.IsLoopback(Target.Address)) await Relay.SendAsync(Data, Data.Length, Target);
+                            LastTarget = Target;
+                            if (RedirectAllTo != null) await Relay.SendAsync(Data, Data.Length, RedirectAllTo);
+                            else if (IPAddress.IsLoopback(Target.Address)) await Relay.SendAsync(Data, Data.Length, Target);
                         }
                         else
                         {
                             // From a target: wrap and hand back to the client.
-                            byte[] Addr = R.RemoteEndPoint.Address.GetAddressBytes();
+                            IPEndPoint Sender = RedirectAllTo != null && LastTarget != null ? LastTarget : R.RemoteEndPoint; // pretend the reply came from the requested target
+                            byte[] Addr = Sender.Address.GetAddressBytes();
                             byte[] Out = new byte[10 + R.Buffer.Length];
                             Out[3] = 1;
                             Buffer.BlockCopy(Addr, 0, Out, 4, 4);
-                            Out[8] = (byte)(R.RemoteEndPoint.Port >> 8); Out[9] = (byte)R.RemoteEndPoint.Port;
+                            Out[8] = (byte)(Sender.Port >> 8); Out[9] = (byte)Sender.Port;
                             Buffer.BlockCopy(R.Buffer, 0, Out, 10, R.Buffer.Length);
                             await Relay.SendAsync(Out, Out.Length, Client);
                         }

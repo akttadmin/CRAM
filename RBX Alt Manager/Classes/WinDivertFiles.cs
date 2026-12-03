@@ -30,7 +30,10 @@ namespace RBX_Alt_Manager.Classes
             ["LICENSE"] = "14a0cb5214d536e4fdae6aa3f5696f981eeda106cd026e9794bba489ee79d628",
         };
 
-        public static string Folder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WinDivert");
+        /// <summary>Where the files are looked for; tests may point elsewhere.</summary>
+        internal static string FolderOverride;
+
+        public static string Folder => FolderOverride ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WinDivert");
 
         public static string Problem() => Problem(Folder, FileSha256);
 
