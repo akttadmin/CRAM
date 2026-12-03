@@ -78,6 +78,7 @@
     <Compile Include="PortOwnersTests.cs" />
     <Compile Include="PortOwnerCacheTests.cs" />
     <Compile Include="RedirectCoreTests.cs" />
+    <Compile Include="GameRelayTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
