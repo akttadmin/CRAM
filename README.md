@@ -29,6 +29,18 @@ Beware of the risks that you are taking if you accidentally send something to so
 
 If you ever want a friend to join a game using your account, make sure you have the PlaceId and JobId correctly entered, then right click an account, and click "Copy rbx-player link", DO NOT do this if someone asks you for it.
 
+# Proxies
+Right click an account and open **Proxy**:
+- **Set Proxy...**: one proxy per line. With several accounts selected they are assigned in order, cycling (P1, P2, P3, P1, ...). A bad line rejects the whole paste and names the line.
+- **Test Proxy**: the time to open a tunnel through the proxy, or the exact reason it failed (unreachable, login rejected, refused), plus the exit IP.
+- **Default Proxy**: used for all traffic not covered by an account's own proxy. Stored encrypted (DPAPI).
+
+Accepted forms: `socks5://host:port`, `socks5://user:pass@host:port`, `socks5://host:port@user:pass`, `host:port:user:pass`, `socks5://[2001:db8::1]:1080`. Schemes: http, https, socks4, socks4a, socks5, socks5h (no scheme = http). Special characters in a login can be percent-encoded.
+
+How a route is chosen: the account's own proxy, then the default proxy, then (if `UseProxies=true` in RAMSettings.ini) a pick from `proxies.txt`, which is then saved onto the account so it always appears from the same IP. Traffic goes direct **only** when none of these is configured. A proxy that is invalid, down or refuses the login blocks the account's traffic and browser; it never falls back to your own connection, and accounts are never moved to another proxy automatically.
+
+What is proxied: the account browser and every Roblox API request made for an account. Host names are always resolved by the proxy (no local DNS lookups), and the browser's WebRTC is restricted to the proxy. Not proxied: the Roblox game client itself, update checks and downloads (GitHub, Chromium, VC++), and requests that are not about an account (game lists, thumbnails) unless a default proxy is set. The proxy's own host name is looked up locally; enter proxies as IP addresses to avoid even that. Proxy passwords are shown nowhere: the Fields window, account dumps and the web API show `host:port (with login)` only.
+
 # Download
 To install this, head over to the [Releases](https://github.com/ic3w0lf22/Roblox-Account-Manager/releases) section and download the rar file at the very top, once downloaded, extract the files into a folder on your desktop and run RBX Alt Manager.exe.
 
