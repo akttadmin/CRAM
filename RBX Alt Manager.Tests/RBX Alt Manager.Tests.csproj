@@ -40,6 +40,20 @@
     <Reference Include="Newtonsoft.Json">
       <HintPath>..\packages\Newtonsoft.Json.13.0.3\lib\net45\Newtonsoft.Json.dll</HintPath>
     </Reference>
+    <!-- Compile-time only: at run time the app's Costura resolver supplies PuppeteerSharp and its dependencies. -->
+    <Reference Include="PuppeteerSharp">
+      <HintPath>..\packages\PuppeteerSharp.10.0.0\lib\netstandard2.0\PuppeteerSharp.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions">
+      <HintPath>..\packages\Microsoft.Extensions.Logging.Abstractions.7.0.0\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.7.0.0\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="netstandard" />
     <Reference Include="RestSharp">
       <HintPath>..\packages\RestSharp.110.2.0\lib\net471\RestSharp.dll</HintPath>
     </Reference>
@@ -57,6 +71,7 @@
     <Compile Include="ProxiedClientsTests.cs" />
     <Compile Include="SecretSettingTests.cs" />
     <Compile Include="ArchitectureTests.cs" />
+    <Compile Include="ChromiumProxyTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

@@ -96,16 +96,7 @@ namespace RBX_Alt_Manager.Classes
             browser = (Browser)await new PuppeteerExtra().Use(new StealthPlugin()).LaunchAsync(Options);
             page = (Page)(await browser.PagesAsync())[0];
 
-            if (Proxy != null)
-            {
-                SocksBridge Bridge = Proxy;
-
-                browser.Disconnected += (s, e) => Bridge.Dispose();
-
-                // The bridge answers 407 without its secret; every page (and popup) must supply it.
-                await AuthenticateToBridge(page);
-                browser.TargetCreated += async (s, e) => { try { if (e.Target.Type == TargetType.Page && await e.Target.PageAsync() is Page NewPage) await AuthenticateToBridge(NewPage); } catch { } };
-            }
+            if (Proxy != null) await UseBridge(browser, page, Proxy);
 
             await page.SetUserAgentAsync("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36");
 
@@ -198,8 +189,23 @@ namespace RBX_Alt_Manager.Classes
             return false;
         }
 
-        /// <summary>Lets a page answer the bridge's 407 with its secret (Chromium cannot take proxy credentials on the command line).</summary>
-        private Task AuthenticateToBridge(Page Target) => Proxy == null ? Task.CompletedTask : Target.AuthenticateAsync(new Credentials { Username = SocksBridge.BridgeUser, Password = Proxy.Secret });
+        /// <summary>
+        /// Ties a browser to its bridge: every page (and popup) answers the bridge's 407 with its secret, since Chromium
+        /// cannot take proxy credentials on the command line, and the bridge closes with the browser.
+        /// </summary>
+        internal static async Task UseBridge(Browser Browser, Page FirstPage, SocksBridge Bridge)
+        {
+            var Login = new Credentials { Username = SocksBridge.BridgeUser, Password = Bridge.Secret };
+
+            Browser.Disconnected += (s, e) => Bridge.Dispose();
+            Browser.TargetCreated += async (s, e) =>
+            {
+                try { if (e.Target.Type == TargetType.Page && await e.Target.PageAsync() is Page NewPage) await NewPage.AuthenticateAsync(Login); }
+                catch { /* a page that cannot authenticate just fails to load; it never goes direct */ }
+            };
+
+            await FirstPage.AuthenticateAsync(Login);
+        }
 
         public async Task Login(string Username = "", string Password = "", string[] Arguments = null) => await LaunchBrowser("https://roblox.com/login", Arguments: Arguments, PostNavigation: async (page) => await LoginTask(page, Username, Password));
 
