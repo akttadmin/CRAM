@@ -259,6 +259,20 @@ namespace RBX_Alt_Manager.Tests
             }
         }
 
+        [TestMethod]
+        public async Task SocksProxyEnteredAsHttp_SuggestsSocks5()
+        {
+            // "host:port:user:pass" without a scheme means HTTP; many providers' ports speak only SOCKS5.
+            using (var Fake = new FakeSocksServer { Login = "u:p" })
+            {
+                ProxyHealth.Result R = await ProxyHealth.CheckAsync(Entry($"127.0.0.1:{Fake.Port}:u:p"), "auth.roblox.com", 443, 5000);
+
+                Assert.IsFalse(R.Ok);
+                StringAssert.Contains(R.Error, "socks5://");
+                Assert.IsFalse(R.Error.Contains("u:p"), "no credentials in the hint");
+            }
+        }
+
         // ---------------- tunnels ----------------
 
         /// <summary>A loopback server that answers "echo:" + whatever it first receives.</summary>

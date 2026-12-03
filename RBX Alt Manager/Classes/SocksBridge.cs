@@ -383,11 +383,18 @@ namespace RBX_Alt_Manager.Classes
 
             Sb.Append("\r\n");
 
-            await Write(S, Encoding.ASCII.GetBytes(Sb.ToString())).ConfigureAwait(false);
+            const string NotHttp = "the proxy did not answer as an HTTP proxy (with no scheme, host:port:user:pass means HTTP). If it is a SOCKS5 proxy, enter it as socks5://user:pass@host:port";
 
-            var Head = await ReadHead(S).ConfigureAwait(false);
+            Tuple<byte[], int, int> Head;
 
-            if (Head == null) throw new IOException("the HTTP proxy sent an invalid reply");
+            try
+            {
+                await Write(S, Encoding.ASCII.GetBytes(Sb.ToString())).ConfigureAwait(false);
+                Head = await ReadHead(S).ConfigureAwait(false);
+            }
+            catch (IOException) { throw new IOException(NotHttp); }
+
+            if (Head == null || Head.Item3 < 5 || Encoding.ASCII.GetString(Head.Item1, 0, 5) != "HTTP/") throw new IOException(NotHttp);
 
             string[] Parts = Encoding.ASCII.GetString(Head.Item1, 0, Head.Item3).Split(new[] { "\r\n" }, StringSplitOptions.None)[0].Split(' ');
             string Code = Parts.Length > 1 ? Parts[1] : "?";
