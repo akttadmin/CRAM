@@ -24,6 +24,14 @@ namespace RBX_Alt_Manager.Classes
 
         private PortOwners() { }
 
+        /// <summary>A table from given rows (for tests).</summary>
+        internal static PortOwners From(IEnumerable<(IPAddress Address, int Port, int Pid)> Rows)
+        {
+            var R = new PortOwners();
+            foreach (var Row in Rows) R.Owners[(Key(Row.Address), Row.Port)] = Row.Pid;
+            return R;
+        }
+
         /// <summary>The process that owns LocalAddress:Port, or null. A socket bound to 0.0.0.0 owns the port on every address.</summary>
         public int? Find(IPAddress LocalAddress, int Port)
         {
