@@ -396,6 +396,7 @@
     <Compile Include="Classes\GameRedirector.cs" />
     <Compile Include="Classes\ProcessRoutes.cs" />
     <Compile Include="Classes\GameProxy.cs" />
+    <Compile Include="Classes\UiLogic.cs" />
     <Compile Include="Classes\ClientSettingsPatcher.cs" />
     <Compile Include="Classes\Cryptography.cs" />
     <Compile Include="Classes\MenuButton.cs">

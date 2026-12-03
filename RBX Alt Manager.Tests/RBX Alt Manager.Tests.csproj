@@ -61,6 +61,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -85,6 +86,7 @@
     <Compile Include="GameRedirectorLiveTests.cs" />
     <Compile Include="WinDivertAddressTests.cs" />
     <Compile Include="AuthTicketErrorTests.cs" />
+    <Compile Include="UiLogicTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

@@ -149,7 +149,7 @@ namespace RBX_Alt_Manager.Classes
             return true;
         }
 
-        private string SchemeName => Scheme == ProxyScheme.Socks5 ? "socks5" : Scheme == ProxyScheme.Socks4 ? "socks4" : "http";
+        public string SchemeName => Scheme == ProxyScheme.Socks5 ? "socks5" : Scheme == ProxyScheme.Socks4 ? "socks4" : "http";
 
         /// <summary>host:port:user:pass (the password may itself contain ':').</summary>
         private static bool TryProviderShape(string Value, out string Host, out int Port, out string User, out string Pass)
