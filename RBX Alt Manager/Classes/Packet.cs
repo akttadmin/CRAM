@@ -60,6 +60,39 @@ namespace RBX_Alt_Manager.Classes
             return true;
         }
 
+        /// <summary>
+        /// Reads what the redirector needs from an IPv6 TCP/UDP packet: protocol, source address and port, and the SYN flag.
+        /// Skips hop-by-hop, routing and destination-options headers; anything else (fragments, other protocols) is refused.
+        /// </summary>
+        public static bool TryReadIpv6(byte[] B, int Length, out byte Protocol, out IPAddress Source, out int SourcePort, out bool Syn)
+        {
+            Protocol = 0; Source = null; SourcePort = 0; Syn = false;
+
+            if (B == null || Length < 40 || Length > B.Length || B[0] >> 4 != 6) return false;
+
+            byte Next = B[6];
+            int At = 40;
+
+            while (Next == 0 || Next == 43 || Next == 60)
+            {
+                if (At + 8 > Length) return false;
+                Next = B[At];
+                At += (B[At + 1] + 1) * 8;
+            }
+
+            if (Next == Tcp) { if (At + 20 > Length) return false; Syn = (B[At + 13] & 0x02) != 0; }
+            else if (Next == Udp) { if (At + 8 > Length) return false; }
+            else return false;
+
+            var Src = new byte[16];
+            System.Buffer.BlockCopy(B, 8, Src, 0, 16);
+
+            Protocol = Next;
+            Source = new IPAddress(Src);
+            SourcePort = B[At] << 8 | B[At + 1];
+            return true;
+        }
+
         /// <summary>Sets both endpoints and recomputes every checksum.</summary>
         public void Rewrite(IPAddress Src, int SrcPort, IPAddress Dst, int DstPort)
         {

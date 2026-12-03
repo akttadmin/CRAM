@@ -114,6 +114,57 @@ namespace RBX_Alt_Manager.Tests
             Assert.IsFalse(Packet.TryParse(P, P.Length, out _), "only whole datagrams can be redirected");
         }
 
+        private static byte[] V6(byte NextHeader, int SrcPort, byte Flags = 0x02, byte[] Extension = null)
+        {
+            Extension = Extension ?? new byte[0];
+            var P = new byte[40 + Extension.Length + 20];
+            P[0] = 0x60;
+            P[6] = Extension.Length > 0 ? (byte)60 : NextHeader;
+            Buffer.BlockCopy(IPAddress.Parse("2001:db8::10").GetAddressBytes(), 0, P, 8, 16);
+            Buffer.BlockCopy(IPAddress.Parse("2001:db8::99").GetAddressBytes(), 0, P, 24, 16);
+            if (Extension.Length > 0) { Buffer.BlockCopy(Extension, 0, P, 40, Extension.Length); P[40] = NextHeader; }
+            int T = 40 + Extension.Length;
+            P[T] = (byte)(SrcPort >> 8); P[T + 1] = (byte)SrcPort;
+            P[T + 13] = Flags;
+            int PayloadLength = P.Length - 40;
+            P[4] = (byte)(PayloadLength >> 8); P[5] = (byte)PayloadLength;
+            return P;
+        }
+
+        [TestMethod]
+        public void Ipv6_SourceAndPortAreRead()
+        {
+            byte[] P = V6(6, 50000);
+
+            Assert.IsTrue(Packet.TryReadIpv6(P, P.Length, out byte Proto, out IPAddress Src, out int Port, out bool Syn));
+            Assert.AreEqual(Packet.Tcp, Proto);
+            Assert.AreEqual(IPAddress.Parse("2001:db8::10"), Src);
+            Assert.AreEqual(50000, Port);
+            Assert.IsTrue(Syn);
+        }
+
+        [TestMethod]
+        public void Ipv6_SkipsDestinationOptions()
+        {
+            byte[] P = V6(17, 4000, Extension: new byte[8]);
+
+            Assert.IsTrue(Packet.TryReadIpv6(P, P.Length, out byte Proto, out _, out int Port, out bool Syn));
+            Assert.AreEqual(Packet.Udp, Proto);
+            Assert.AreEqual(4000, Port);
+            Assert.IsFalse(Syn);
+        }
+
+        [TestMethod]
+        public void Ipv6_OtherProtocolsAndTruncation_AreRefused()
+        {
+            byte[] Icmp = V6(58, 1);
+            Assert.IsFalse(Packet.TryReadIpv6(Icmp, Icmp.Length, out _, out _, out _, out _));
+
+            byte[] P = V6(6, 1);
+            Assert.IsFalse(Packet.TryReadIpv6(P, 41, out _, out _, out _, out _));
+            Assert.IsFalse(Packet.TryReadIpv6(TcpSyn(Local, 1, Remote, 2), 40, out _, out _, out _, out _), "IPv4 is not IPv6");
+        }
+
         [TestMethod]
         public void Rewrite_ChangesAddressesAndPorts_AndFixesChecksums()
         {

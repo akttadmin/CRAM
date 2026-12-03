@@ -110,6 +110,17 @@ namespace RBX_Alt_Manager.Classes
             return Verdict.Reflect;
         }
 
+        /// <summary>
+        /// For TCP/UDP packets that cannot be relayed (IPv6: the SOCKS5 relays here are IPv4 only). Dropped for
+        /// proxied and blocked processes, so the Roblox client falls back to IPv4, which is redirected; passed otherwise.
+        /// </summary>
+        public Verdict OnOutboundUnroutable(byte Protocol, IPAddress Source, int SourcePort, bool Syn)
+        {
+            int? Pid = OwnerOf(Protocol, Source, SourcePort, Protocol == Packet.Tcp && Syn);
+
+            return Pid == null || RouteOf(Pid.Value).Action == GameAction.Pass ? Verdict.Pass : Verdict.Drop;
+        }
+
         /// <summary>For the local listener: where a reflected connection from Remote:RemotePort was really going.</summary>
         public bool TryGetTcpTarget(IPAddress Remote, int RemotePort, out IPEndPoint Target, out GameRoute Route)
         {

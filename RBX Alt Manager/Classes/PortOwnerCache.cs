@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
+using System.Net.Sockets;
 
 namespace RBX_Alt_Manager.Classes
 {
@@ -10,7 +11,7 @@ namespace RBX_Alt_Manager.Classes
     /// a port that a fresh read confirms has no user-mode owner (kernel sockets) is remembered until the snapshot
     /// ages; snapshots older than MaxAgeMs are re-read; Fresh lookups (TCP SYNs) always re-read.
     /// The remaining gap: a port that changes hands between two reads less than MaxAgeMs apart.
-    /// Not thread-safe; the redirector calls it from one capture thread per protocol.
+    /// Thread-safe (one lock; reads are rare).
     /// </summary>
     internal sealed class PortOwnerCache
     {
@@ -18,40 +19,47 @@ namespace RBX_Alt_Manager.Classes
         {
             public PortOwners Table;
             public long TakenAt;
-            public readonly Dictionary<(uint, int), long> Unowned = new Dictionary<(uint, int), long>();
+            public readonly Dictionary<(IPAddress, int), long> Unowned = new Dictionary<(IPAddress, int), long>();
         }
 
-        private readonly Func<byte, PortOwners> Read;
+        private readonly Func<byte, bool, PortOwners> Read;
         private readonly Func<long> NowMs;
         private readonly int MaxAgeMs;
-        private readonly Slot Tcp = new Slot(), Udp = new Slot();
+        private readonly Slot Tcp = new Slot(), Udp = new Slot(), Tcp6 = new Slot(), Udp6 = new Slot();
 
-        public PortOwnerCache(Func<byte, PortOwners> Read, Func<long> NowMs, int MaxAgeMs = 1000)
+        /// <param name="Read">(protocol, IPv6) to a fresh table.</param>
+        public PortOwnerCache(Func<byte, bool, PortOwners> Read, Func<long> NowMs, int MaxAgeMs = 1000)
         {
             this.Read = Read;
             this.NowMs = NowMs;
             this.MaxAgeMs = MaxAgeMs;
         }
 
-        public static PortOwnerCache System() => new PortOwnerCache(PortOwners.Snapshot, () => Environment.TickCount & int.MaxValue);
+        public static PortOwnerCache ForThisMachine() => new PortOwnerCache(PortOwners.Snapshot, () => Environment.TickCount & int.MaxValue);
 
         public int? Find(byte Protocol, IPAddress LocalAddress, int Port, bool Fresh)
         {
-            Slot S = Protocol == Packet.Tcp ? Tcp : Udp;
+            lock (Tcp) return FindLocked(Protocol, LocalAddress, Port, Fresh);
+        }
+
+        private int? FindLocked(byte Protocol, IPAddress LocalAddress, int Port, bool Fresh)
+        {
+            bool V6 = LocalAddress.AddressFamily == AddressFamily.InterNetworkV6;
+            Slot S = Protocol == Packet.Tcp ? (V6 ? Tcp6 : Tcp) : (V6 ? Udp6 : Udp);
             long Now = NowMs();
             bool ReadNow = false;
 
-            if (Fresh || S.Table == null || Now - S.TakenAt > MaxAgeMs) { Refresh(S, Protocol, Now); ReadNow = true; }
+            if (Fresh || S.Table == null || Now - S.TakenAt > MaxAgeMs) { Refresh(S, Protocol, V6, Now); ReadNow = true; }
 
             int? Owner = S.Table.Find(LocalAddress, Port);
 
             if (Owner != null) return Owner;
 
-            var Key = (BitConverter.ToUInt32(LocalAddress.GetAddressBytes(), 0), Port);
+            var Key = (LocalAddress, Port);
 
             if (!ReadNow && !(S.Unowned.TryGetValue(Key, out long ConfirmedAt) && ConfirmedAt == S.TakenAt))
             {
-                Refresh(S, Protocol, Now);
+                Refresh(S, Protocol, V6, Now);
                 Owner = S.Table.Find(LocalAddress, Port);
                 if (Owner != null) return Owner;
             }
@@ -60,15 +68,15 @@ namespace RBX_Alt_Manager.Classes
             return null;
         }
 
-        private void Refresh(Slot S, byte Protocol, long Now)
+        private void Refresh(Slot S, byte Protocol, bool V6, long Now)
         {
-            S.Table = Read(Protocol);
+            S.Table = Read(Protocol, V6);
             S.TakenAt = Now;
 
             // Ports confirmed unowned stay confirmed by the new read unless it shows an owner; stale ones are forgotten.
-            var Keep = new List<(uint, int)>();
+            var Keep = new List<(IPAddress, int)>();
             foreach (var Entry in S.Unowned)
-                if (Now - Entry.Value <= MaxAgeMs && S.Table.Find(new IPAddress(Entry.Key.Item1), Entry.Key.Item2) == null) Keep.Add(Entry.Key);
+                if (Now - Entry.Value <= MaxAgeMs && S.Table.Find(Entry.Key.Item1, Entry.Key.Item2) == null) Keep.Add(Entry.Key);
 
             S.Unowned.Clear();
             foreach (var K in Keep) S.Unowned[K] = Now;

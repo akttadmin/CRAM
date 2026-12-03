@@ -24,7 +24,7 @@ namespace RBX_Alt_Manager.Tests
         {
             Now = 1000; Reads = 0;
             Rows = new List<(IPAddress, int, int)>();
-            Cache = new PortOwnerCache(Proto => { Reads++; return PortOwners.From(Rows); }, () => Now, MaxAgeMs: 1000);
+            Cache = new PortOwnerCache((Proto, V6) => { Reads++; return PortOwners.From(Rows); }, () => Now, MaxAgeMs: 1000);
         }
 
         [TestMethod]
@@ -100,10 +100,19 @@ namespace RBX_Alt_Manager.Tests
         }
 
         [TestMethod]
+        public void Ipv4AndIpv6_AreReadSeparately()
+        {
+            var C = new PortOwnerCache((Proto, V6) => PortOwners.From(V6 ? new[] { (IPAddress.IPv6Any, 5000, 6) } : new[] { (IPAddress.Any, 5000, 4) }), () => Now, 1000);
+
+            Assert.AreEqual(4, C.Find(Packet.Udp, L, 5000, false));
+            Assert.AreEqual(6, C.Find(Packet.Udp, IPAddress.Parse("2001:db8::10"), 5000, false));
+        }
+
+        [TestMethod]
         public void TcpAndUdp_AreSeparate()
         {
             var Seen = new List<byte>();
-            var C = new PortOwnerCache(Proto => { Seen.Add(Proto); return PortOwners.From(Proto == Packet.Tcp ? new[] { (L, 5000, 1) } : new[] { (L, 5000, 2) }); }, () => Now, 1000);
+            var C = new PortOwnerCache((Proto, V6) => { Seen.Add(Proto); return PortOwners.From(Proto == Packet.Tcp ? new[] { (L, 5000, 1) } : new[] { (L, 5000, 2) }); }, () => Now, 1000);
 
             Assert.AreEqual(1, C.Find(Packet.Tcp, L, 5000, false));
             Assert.AreEqual(2, C.Find(Packet.Udp, L, 5000, false));

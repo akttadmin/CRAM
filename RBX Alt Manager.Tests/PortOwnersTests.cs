@@ -45,6 +45,38 @@ namespace RBX_Alt_Manager.Tests
         }
 
         [TestMethod]
+        public async Task Ipv6TcpConnection_IsOwnedByThisProcess()
+        {
+            var Listener = new TcpListener(IPAddress.IPv6Loopback, 0);
+            Listener.Start();
+
+            try
+            {
+                using (var Client = new TcpClient(AddressFamily.InterNetworkV6))
+                {
+                    await Client.ConnectAsync(IPAddress.IPv6Loopback, ((IPEndPoint)Listener.LocalEndpoint).Port);
+
+                    var Local = (IPEndPoint)Client.Client.LocalEndPoint;
+
+                    Assert.AreEqual(Me, PortOwners.Snapshot(Packet.Tcp, V6: true).Find(Local.Address, Local.Port));
+                    Assert.IsNull(PortOwners.Snapshot(Packet.Tcp).Find(IPAddress.Loopback, Local.Port), "IPv4 and IPv6 tables are separate");
+                }
+            }
+            finally { Listener.Stop(); }
+        }
+
+        [TestMethod]
+        public void Ipv6UdpSocketBoundToAny_IsFoundForASpecificAddress()
+        {
+            using (var Udp = new UdpClient(new IPEndPoint(IPAddress.IPv6Any, 0)))
+            {
+                int Port = ((IPEndPoint)Udp.Client.LocalEndPoint).Port;
+
+                Assert.AreEqual(Me, PortOwners.Snapshot(Packet.Udp, V6: true).Find(IPAddress.Parse("2001:db8::10"), Port));
+            }
+        }
+
+        [TestMethod]
         public void UnusedPort_HasNoOwner()
         {
             int Port;

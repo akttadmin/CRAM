@@ -190,6 +190,30 @@ namespace RBX_Alt_Manager.Tests
             Assert.AreEqual(Verdict.Pass, Core.OnOutbound(Udp(50000, "x"), out _));
         }
 
+        // ---------------- IPv6 (cannot be relayed: dropped for proxied processes, so Roblox falls back to IPv4) ----------------
+
+        private static readonly IPAddress L6 = IPAddress.Parse("2001:db8::10");
+
+        [TestMethod]
+        public void Ipv6_FromAProxiedOrBlockedProcess_IsDropped()
+        {
+            Owners[50000] = RobloxPid;
+            Owners[50001] = BlockedPid;
+
+            Assert.AreEqual(Verdict.Drop, Core.OnOutboundUnroutable(Packet.Tcp, L6, 50000, Syn: true));
+            Assert.AreEqual(Verdict.Drop, Core.OnOutboundUnroutable(Packet.Udp, L6, 50001, Syn: false));
+        }
+
+        [TestMethod]
+        public void Ipv6_FromOtherProcesses_Passes()
+        {
+            Owners[50000] = OtherPid;
+
+            Assert.AreEqual(Verdict.Pass, Core.OnOutboundUnroutable(Packet.Tcp, L6, 50000, Syn: true));
+            Assert.AreEqual(Verdict.Pass, Core.OnOutboundUnroutable(Packet.Udp, L6, 50002, Syn: false));
+            CollectionAssert.AreEqual(new[] { true, false }, FreshLookups);
+        }
+
         // ---------------- UDP ----------------
 
         [TestMethod]
