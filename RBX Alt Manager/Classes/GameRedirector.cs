@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -28,6 +29,10 @@ namespace RBX_Alt_Manager.Classes
         private readonly Action<string> Log;
         private readonly List<Thread> Workers = new List<Thread>();
         private readonly Dictionary<IPEndPoint, byte[]> UdpAddresses = new Dictionary<IPEndPoint, byte[]>();
+        private readonly Dictionary<IPEndPoint, string> UdpOwners = new Dictionary<IPEndPoint, string>();
+        private readonly HashSet<string> Reported = new HashSet<string>();
+        private readonly Dictionary<string, long[]> UdpCounts = new Dictionary<string, long[]>(); // who -> [sent, received]
+        private readonly Timer Summary;
         private int Stopped;
 
         public int ProxyPort => TcpProxy.Port;
@@ -46,6 +51,7 @@ namespace RBX_Alt_Manager.Classes
                 Remote => CoreRef.TryGetTcpTarget(Remote.Address, Remote.Port, out IPEndPoint Target, out GameRoute Route) ? Tuple.Create(Target, Route) : null,
                 Port => CoreRef.ReleaseTcp(Port));
             TcpProxy.Failed += this.Log;
+            TcpProxy.Tunnelled += (Target, Route) => ReportOnce($"{Who(Route)} TCP to {Target} went through {Route.Entry}.");
 
             var Owners = PortOwnerCache.ForThisMachine();
 
@@ -75,6 +81,8 @@ namespace RBX_Alt_Manager.Classes
                 Workers.Add(T);
                 T.Start();
             }
+
+            Summary = new Timer(_ => LogUdpSummary(), null, 30000, 30000);
 
             this.Log($"Game redirector started (local proxy port {TcpProxy.Port}).");
         }
@@ -130,7 +138,10 @@ namespace RBX_Alt_Manager.Classes
                 case Verdict.Udp:
                     var Inbound = (byte[])Address.Clone();
                     WinDivertNative.MarkInboundWithChecksums(Inbound);
-                    lock (UdpAddresses) UdpAddresses[Udp.Local] = Inbound;
+                    string Who1 = Who(Udp.Route);
+                    lock (UdpAddresses) { UdpAddresses[Udp.Local] = Inbound; UdpOwners[Udp.Local] = Who1; }
+                    ReportOnce($"{Who1} UDP to {Udp.Target} goes through {Udp.Route.Entry}'s UDP relay.");
+                    Count(Who1, 0);
                     UdpRelays.Send(Udp);
                     break;
             }
@@ -142,7 +153,10 @@ namespace RBX_Alt_Manager.Classes
             if (From.AddressFamily != AddressFamily.InterNetwork || Payload.Length > 65507) return;
 
             byte[] Address;
-            lock (UdpAddresses) if (!UdpAddresses.TryGetValue(Local, out Address)) return;
+            string Owner;
+            lock (UdpAddresses) { if (!UdpAddresses.TryGetValue(Local, out Address)) return; UdpOwners.TryGetValue(Local, out Owner); }
+
+            Count(Owner ?? "Roblox", 1);
 
             byte[] P = Packet.BuildUdp(From.Address, From.Port, Local.Address, Local.Port, Payload);
 
@@ -155,9 +169,38 @@ namespace RBX_Alt_Manager.Classes
             WinDivertNative.WinDivertSend(Handle, Buffer, (uint)Length, out _, Address);
         }
 
+        private static string Who(GameRoute Route) => Route.Account != null ? $"Roblox ({Route.Account.Username})" : "Roblox";
+
+        /// <summary>Logs each distinct routing fact once, as evidence of where a proxied client's traffic goes.</summary>
+        private void ReportOnce(string Line)
+        {
+            bool New;
+            lock (Reported) New = Reported.Count < 500 && Reported.Add(Line);
+            if (New) Log(Line);
+        }
+
+        private void Count(string Who, int Index)
+        {
+            lock (UdpCounts)
+            {
+                if (!UdpCounts.TryGetValue(Who, out long[] C)) UdpCounts[Who] = C = new long[2];
+                C[Index]++;
+            }
+        }
+
+        private void LogUdpSummary()
+        {
+            List<string> Lines;
+            lock (UdpCounts) Lines = UdpCounts.Select(P => $"{P.Key} game UDP through the proxy so far: {P.Value[0]} packets sent, {P.Value[1]} received.").ToList();
+            foreach (string L in Lines) Log(L);
+        }
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref Stopped, 1) != 0) return;
+
+            Summary.Dispose();
+            LogUdpSummary();
 
             WinDivertNative.WinDivertShutdown(Handle, WinDivertNative.ShutdownBoth);
             foreach (Thread T in Workers) T.Join(2000);

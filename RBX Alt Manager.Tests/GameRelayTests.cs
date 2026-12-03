@@ -60,6 +60,9 @@ namespace RBX_Alt_Manager.Tests
                         Remote => Tuple.Create(new IPEndPoint(IPAddress.Loopback, EchoPort), GameRoute.Via(Proxy, null)),
                         Released.Enqueue))
                     {
+                        var Tunnelled = new ConcurrentQueue<string>();
+                        Listener.Tunnelled += (Target, Route) => Tunnelled.Enqueue($"{Target}|{Route.Entry.Port}");
+
                         int ClientPort;
 
                         using (var Client = new TcpClient())
@@ -83,6 +86,7 @@ namespace RBX_Alt_Manager.Tests
 
                         for (int i = 0; i < 50 && Released.IsEmpty; i++) await Task.Delay(50);
                         Assert.AreEqual(ClientPort, Released.Single(), "the flow is released when the connection ends");
+                        Assert.AreEqual($"127.0.0.1:{EchoPort}|{Fake.Port}", Tunnelled.Single(), "a successful tunnel is reported (for the log)");
                     }
                 }
             }

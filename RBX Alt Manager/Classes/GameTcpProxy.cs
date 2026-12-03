@@ -23,6 +23,9 @@ namespace RBX_Alt_Manager.Classes
         /// <summary>Raised with a safe description when a tunnel cannot be opened.</summary>
         public event Action<string> Failed;
 
+        /// <summary>Raised when a connection has been tunnelled through its proxy: (real target, route).</summary>
+        public event Action<IPEndPoint, GameRoute> Tunnelled;
+
         /// <param name="Lookup">The connecting endpoint to (real target, route), or null if it is not a reflected flow.</param>
         /// <param name="Release">Called with the client's port when its connection ends.</param>
         public GameTcpProxy(IPAddress Bind, Func<IPEndPoint, Tuple<IPEndPoint, GameRoute>> Lookup, Action<int> Release, int Port = 0, int TimeoutMs = 15000)
@@ -71,6 +74,8 @@ namespace RBX_Alt_Manager.Classes
                     Reset(Client);
                     return;
                 }
+
+                Tunnelled?.Invoke(Target.Item1, Target.Item2);
 
                 using (Upstream)
                 using (Client)
